@@ -9,13 +9,31 @@
     <style>
       html, body { margin: 0; width: 100%; height: 100%; background: #1b1f24; overflow: hidden; }
       #unity-canvas { position: fixed; display: block; touch-action: none; outline: none; background: #1b1f24; }
-      #bar { position: fixed; left: 50%; top: 50%; width: 260px; height: 12px; margin: -6px 0 0 -130px; background: #39424d; border-radius: 6px; overflow: hidden; }
-      #fill { width: 0; height: 100%; background: #e8b04a; }
+      /* 로딩 화면 (#288): 제목 · 동료 초상 · 진행 막대(%) · 한 줄. 받는 동안 Unity 로고만 보이던 것을 바꿈 */
+      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                 background: #1b1f24; color: #f3e6c8; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; z-index: 10; }
+      #title { font-size: 44px; font-weight: 900; letter-spacing: 2px; color: #ffd36a; text-shadow: 0 3px 0 #7a4a12, 0 0 18px rgba(255, 196, 80, 0.35); }
+      #sub { margin-top: 6px; font-size: 15px; color: #b9a98a; }
+      #faces { margin: 26px 0 22px; display: flex; gap: 12px; }
+      #faces img { width: 72px; height: 72px; image-rendering: pixelated; border-radius: 10px; border: 3px solid #e8b04a; background: #2b313a;
+                   animation: bob 1.2s ease-in-out infinite; }
+      #faces img:nth-child(2) { animation-delay: 0.2s; } #faces img:nth-child(3) { animation-delay: 0.4s; }
+      @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+      #bar { width: 260px; height: 14px; background: #39424d; border-radius: 7px; overflow: hidden; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.3); }
+      #fill { width: 0; height: 100%; background: linear-gradient(#ffd36a, #e8a03a); transition: width 0.2s; }
+      #status { margin-top: 12px; font-size: 16px; min-height: 22px; }
+      #pct { color: #ffd36a; font-weight: 700; margin-left: 6px; }
     </style>
   </head>
   <body>
     <canvas id="unity-canvas" tabindex="-1"></canvas>
-    <div id="bar"><div id="fill"></div></div>
+    <div id="loading">
+      <div id="title">마감 특공대</div>
+      <div id="sub">마감까지 버티면 이긴다</div>
+      <div id="faces"><img src="TemplateData/jo_ceo.png" alt=""><img src="TemplateData/yoon_client.png" alt=""><img src="TemplateData/kim_planner.png" alt=""></div>
+      <div id="bar"><div id="fill"></div></div>
+      <div id="status"><span id="line">출근 중…</span><span id="pct">0%</span></div>
+    </div>
     <script src="Build/Web.loader.js"></script>
     <script>
       var canvas = document.querySelector("#unity-canvas");
@@ -48,12 +66,20 @@
         devicePixelRatio: dpr(),
       }, function (progress) {
         document.querySelector("#fill").style.width = (100 * progress) + "%";
+        document.querySelector("#pct").textContent = Math.floor(100 * progress) + "%";
+        // 다 받은 뒤에는 풀고 켜는 시간이 있다 (몇 초): 멈춘 것처럼 보이지 않게
+        if (progress >= 0.9) { done = true; document.querySelector("#line").textContent = "책상 정리 중… 곧 시작해요"; }
       }).then(function (instance) {
         unity = instance;
         refit();
-        document.querySelector("#bar").style.display = "none";
+        clearInterval(lines);
+        document.querySelector("#loading").style.display = "none";
         canvas.focus();
       }).catch(function (message) { alert(message); });
+      // 받는 동안 바뀌는 한 줄
+      var LINES = ["출근 중…", "커피 내리는 중…", "빌드 올리는 중…", "회의실 잡는 중…", "버그 세는 중…", "포스트잇 붙이는 중…"];
+      var li = 0, done = false;
+      var lines = setInterval(function () { if (done) return; li = (li + 1) % LINES.length; document.querySelector("#line").textContent = LINES[li]; }, 1800);
       // 첫 탭이 초점 잡기로만 쓰이지 않게 (누르면 바로 게임이 받는다), 화살표 · 스페이스로 페이지가 굴러가지 않게
       window.addEventListener("pointerdown", function () { canvas.focus(); });
       window.addEventListener("keydown", function (e) {
