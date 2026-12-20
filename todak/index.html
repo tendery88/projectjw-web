@@ -5252,6 +5252,19 @@ function updTouch() {
   const off = e => { e.preventDefault(); press(k, false); b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
 });
+// 눌린 것을 모두 뗀다: 창이 포커스를 잃거나(다른 창 · 알림 · 탭 전환) 화면의 모든 손가락이 떨어졌는데
+// 끝 신호가 안 온 경우, 떼는 신호(keyup · pointerup)를 놓쳐 방향이 계속 눌린 채로 남지 않게.
+let padReset = () => {};
+function releaseAll() {
+  for (const k in keys) keys[k] = false;
+  padReset(); document.querySelectorAll('#touch .b.on').forEach(b => b.classList.remove('on'));
+}
+window.addEventListener('blur', releaseAll);
+window.addEventListener('pagehide', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+window.addEventListener('touchend', e => { if (e.touches.length === 0) releaseAll(); }, { passive: true });
+window.addEventListener('touchcancel', e => { if (e.touches.length === 0) releaseAll(); }, { passive: true });
+document.addEventListener('contextmenu', e => { if (isTouch) e.preventDefault(); });
 // 이동 패드: 한 손가락으로 누른 채 좌우로 미끄러뜨리면 방향이 바로 바뀐다. 아래로 끌면 '아래'(발판 내려가기 · 줄 놓기)
 {
   const pad = $('tmove'), knob = pad.querySelector('.knob'), L = pad.querySelector('.l'), R = pad.querySelector('.r');
@@ -5268,10 +5281,11 @@ function updTouch() {
     set(dx < -dead ? -1 : dx > dead ? 1 : 0, y > r.height * 1.05);
     knob.style.left = Math.max(0, Math.min(r.width, x)) + 'px'; knob.style.top = Math.max(0, Math.min(r.height, y)) + 'px';
   };
-  pad.addEventListener('pointerdown', e => { e.preventDefault(); S.init(); if (id != null) return; id = e.pointerId; try { pad.setPointerCapture(id); } catch (_) {} pad.classList.add('act'); move(e); });
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); S.init(); if (id != null && id !== e.pointerId) { try { pad.releasePointerCapture(id); } catch (_) {} } id = e.pointerId; try { pad.setPointerCapture(id); } catch (_) {} pad.classList.add('act'); move(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === id) { e.preventDefault(); move(e); } });
   const end = e => { if (e.pointerId !== id) return; id = null; pad.classList.remove('act'); set(0, false); };
   pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
+  padReset = () => { id = null; pad.classList.remove('act'); L.classList.remove('on'); R.classList.remove('on'); };
 }
 function goFull() {
   if (!isTouch || document.fullscreenElement) return;
