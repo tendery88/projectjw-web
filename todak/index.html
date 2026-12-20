@@ -100,7 +100,17 @@ button.pri .r{color:#ffe2b0}
 #touch .b.hot{border-color:rgba(255,210,140,.95);box-shadow:0 0 1.1em rgba(255,180,100,.55);animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 .4em rgba(255,180,100,.25)}}
 .touch #sound{right:calc(2% + 3.8em);top:3.4%}
-#tl{left:3%;bottom:6%}#tr{left:15%;bottom:6%}#tj{right:3%;bottom:6%;width:5.2em!important;height:5.2em!important}#td{right:16%;bottom:8%}#ta{right:6%;bottom:30%}#tp{right:2%;top:3%;width:3em!important;height:3em!important}#tq{right:17%;bottom:30%;width:3.6em;height:3.6em}#tf{right:27%;bottom:9%;width:3em;height:3em;font-size:.85em}
+#touch .b{flex-direction:column;gap:0;align-content:center;width:max(4.4em,60px);height:max(4.4em,60px)}
+#touch svg{width:62%;height:62%;fill:none;stroke:#fff2dc;stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.6))}
+#touch svg .t{stroke-width:2.6;opacity:.7}#touch svg .f{fill:#fff2dc;stroke:none}
+#touch .b span{font-size:max(.62em,10px);line-height:1;margin-top:-.1em;opacity:.85}
+#tmove{position:absolute;left:2.5%;bottom:5%;width:max(12.5em,176px);height:max(5.4em,76px);border-radius:999px;background:radial-gradient(ellipse at 50% 30%,rgba(255,244,228,.16),rgba(255,236,210,.05));border:1px solid rgba(255,230,200,.32);box-shadow:0 .2em .8em rgba(0,0,0,.35);display:flex;pointer-events:auto;touch-action:none;overflow:hidden}
+#tmove .half{flex:1;display:grid;place-items:center;transition:background .1s}
+#tmove .half svg{width:max(2.6em,36px);height:max(2.6em,36px)}
+#tmove .half.on{background:rgba(255,220,170,.28)}
+#tmove .knob{position:absolute;top:50%;left:50%;width:1.6em;height:1.6em;margin:-.8em;border-radius:50%;background:rgba(255,240,220,.35);opacity:0;transition:opacity .15s;pointer-events:none}
+#tmove.act .knob{opacity:1}
+#tj{right:3%;bottom:5%;width:max(5.6em,78px)!important;height:max(5.6em,78px)!important}#td{right:18%;bottom:6%}#ta{right:5%;bottom:33%}#tp{right:2%;top:3%;width:max(3em,42px)!important;height:max(3em,42px)!important}#tq{right:18%;bottom:33%}#tf{right:31%;bottom:7%}
 #sound{right:1.2%;top:2%;pointer-events:auto;font-size:.8em;min-height:0;padding:.3em .7em;background:rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#card .tap,#narr .tap,#dlg .more,#menu h1,#card.chapter .k,#card.chapter .big,#touch .b.hot{animation:none}}
 </style>
@@ -119,8 +129,8 @@ button.pri .r{color:#ffe2b0}
     <div id="menu" hidden><div class="in"></div></div>
     <div id="panel" hidden></div>
     <div id="touch" hidden>
-      <div class="b" id="tl">◀</div><div class="b" id="tr">▶</div>
-      <div class="b" id="tj">뛰기</div><div class="b" id="td">돌진</div><div class="b" id="ta">말</div><div class="b" id="tp">Ⅱ</div><div class="b" id="tq">로봇</div><div class="b" id="tf">바꿈</div>
+      <div id="tmove"><div class="half l"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 12 L17 24 L29 36"/></svg></div><div class="half r"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 12 L31 24 L19 36"/></svg></div><div class="knob"></div></div>
+      <div class="b" id="tj"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 25 L24 14 L34 25"/><path d="M24 15 V31"/><path class="t" d="M15 38 q3 -3 6 0 t6 0 t6 0"/></svg><span>뛰기</span></div><div class="b" id="td"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 24 H33"/><path d="M27 15 L37 24 L27 33"/><path class="t" d="M8 16 H17 M6 32 H15"/></svg><span>돌진</span></div><div class="b" id="ta"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 14 h28 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-16 l-7 6 v-6 h-5 a4 4 0 0 1 -4 -4 v-12 a4 4 0 0 1 4 -4 z"/><circle class="f" cx="17" cy="24" r="2"/><circle class="f" cx="24" cy="24" r="2"/><circle class="f" cx="31" cy="24" r="2"/></svg><span>말</span></div><div class="b" id="tp"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 14 V34 M30 14 V34"/></svg></div><div class="b" id="tq"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="17" width="26" height="17" rx="5"/><path d="M24 17 V11"/><circle class="f" cx="24" cy="10" r="2.4"/><circle class="f" cx="19" cy="25" r="2.4"/><circle class="f" cx="29" cy="25" r="2.4"/><path class="t" d="M8 39 H40"/></svg><span>로봇</span></div><div class="b" id="tf"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 20 a11 11 0 0 1 19 -4"/><path d="M33 9 V16 H26"/><path d="M34 28 a11 11 0 0 1 -19 4"/><path d="M15 39 V32 H22"/></svg><span>바꿈</span></div>
     </div>
     <div id="fade"></div>
     <button id="sound" hidden>소리 켬</button>
@@ -4286,28 +4296,54 @@ $('ui').addEventListener('pointerdown', e => { S.init(); if (e.target.closest('#
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 if (isTouch) { $('touch').hidden = false; $('stage').classList.add('touch'); }
 // 터치 버튼은 길 위에서만 · 도우미 로봇이 있을 때만 로봇 버튼 · 말 걸 수 있으면 「말」이 빛난다
-const touchUi = { show: null, bots: null, hot: null };
+const touchUi = { show: null, bots: null, hot: null, dash: null };
 function updTouch() {
   if (!isTouch) return;
-  const show = st.mode === 'play' && !!st.w && !st.paused && $('menu').hidden && $('panel').hidden, bots = save.bots.length > 0, hot = !!(show && st.w.near && !st.busy);
+  const show = st.mode === 'play' && !!st.w && !st.paused && $('menu').hidden && $('panel').hidden, bots = save.bots.length > 0, hot = !!(show && st.w.near && !st.busy), dash = !!(st.w && st.w.ab.jet);
+  if (dash !== touchUi.dash) { touchUi.dash = dash; $('td').hidden = !dash; }
   if (show !== touchUi.show) {
     touchUi.show = show; $('touch').hidden = !show;
-    if (!show) { ['left', 'right', 'jump', 'dash', 'act', 'pause', 'bot', 'botNext'].forEach(k => { keys[k] = false; }); document.querySelectorAll('#touch .b.on').forEach(b => b.classList.remove('on')); }
+    if (!show) { ['left', 'right', 'down', 'jump', 'dash', 'act', 'pause', 'bot', 'botNext'].forEach(k => { keys[k] = false; }); document.querySelectorAll('#tmove .on').forEach(b => b.classList.remove('on')); document.querySelectorAll('#touch .b.on').forEach(b => b.classList.remove('on')); }
   }
   if (bots !== touchUi.bots) { touchUi.bots = bots; $('tq').hidden = $('tf').hidden = !bots; }
   if (hot !== touchUi.hot) { touchUi.hot = hot; $('ta').classList.toggle('hot', hot); }
 }
-[['tl', 'left'], ['tr', 'right'], ['tj', 'jump'], ['td', 'dash'], ['ta', 'act'], ['tp', 'pause'], ['tq', 'bot'], ['tf', 'botNext']].forEach(([id, k]) => {
+// 버튼: 누른 손가락을 붙잡아 두어(setPointerCapture) 살짝 벗어나도 떼지 않은 것으로 본다
+[['tj', 'jump'], ['td', 'dash'], ['ta', 'act'], ['tp', 'pause'], ['tq', 'bot'], ['tf', 'botNext']].forEach(([id, k]) => {
   const b = $(id);
-  const on = e => { e.preventDefault(); S.init(); press(k, true); b.classList.add('on'); };
+  const on = e => { e.preventDefault(); S.init(); try { b.setPointerCapture(e.pointerId); } catch (_) {} press(k, true); b.classList.add('on'); if (navigator.vibrate && k === 'jump') navigator.vibrate(8); };
   const off = e => { e.preventDefault(); press(k, false); b.classList.remove('on'); };
-  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
 });
+// 이동 패드: 한 손가락으로 누른 채 좌우로 미끄러뜨리면 방향이 바로 바뀐다. 아래로 끌면 '아래'(발판 내려가기 · 줄 놓기)
+{
+  const pad = $('tmove'), knob = pad.querySelector('.knob'), L = pad.querySelector('.l'), R = pad.querySelector('.r');
+  let id = null;
+  const set = (dir, down) => {
+    if ((dir < 0) !== !!keys.left) press('left', dir < 0);
+    if ((dir > 0) !== !!keys.right) press('right', dir > 0);
+    if (down !== !!keys.down) press('down', down);
+    L.classList.toggle('on', dir < 0); R.classList.toggle('on', dir > 0);
+  };
+  const move = e => {
+    const r = pad.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const dx = x - r.width / 2, dead = r.width * 0.08;
+    set(dx < -dead ? -1 : dx > dead ? 1 : 0, y > r.height * 1.05);
+    knob.style.left = Math.max(0, Math.min(r.width, x)) + 'px'; knob.style.top = Math.max(0, Math.min(r.height, y)) + 'px';
+  };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); S.init(); if (id != null) return; id = e.pointerId; try { pad.setPointerCapture(id); } catch (_) {} pad.classList.add('act'); move(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) { e.preventDefault(); move(e); } });
+  const end = e => { if (e.pointerId !== id) return; id = null; pad.classList.remove('act'); set(0, false); };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
+}
 $('sound').onclick = () => { S.setMuted(!S.muted); $('sound').textContent = S.muted ? '소리 끔' : '소리 켬'; };
 
 // ── 말풍선 · 힌트 · 알림 ──
 function bubble(t) { const b = $('bubble'); b.textContent = t; b.style.opacity = 1; st.bubbleT = 2.2 + t.length * 0.07; }
-function hint(t) { const h = $('hint'); h.textContent = t; h.style.opacity = 1; st.hintT = 5.5; }
+const TOUCH_WORDS = [[/← → 또는 A D 로 걷기/, '왼쪽 아래 패드 — 누른 채 좌우로 밀면 걷는다'], [/스페이스 · Z · W 로 뛰기/, '오른쪽 아래 「뛰기」 버튼 — 길게 누르면 더 높이'],
+  [/X · Shift · K 로 돌진/, '「돌진」 버튼으로 돌진'], [/고르고\(F\) Q/g, "고르고(「바꿈」) 「로봇」 버튼"], [/꼭대기에서 Q/g, '꼭대기에서 「로봇」 버튼'], [/← → 로/g, '패드를 좌우로 밀어'], [/E 또는 스페이스/g, '「말」 버튼']];
+const touchText = t => { if (!isTouch) return t; for (const [a, b] of TOUCH_WORDS) t = t.replace(a, b); return t; };
+function hint(t) { t = touchText(t); const h = $('hint'); h.textContent = t; h.style.opacity = 1; st.hintT = 5.5; }
 function toast(t) { const h = $('toast'); h.textContent = t; h.style.opacity = 1; st.toastT = 2.8; }
 const who = n => n === 'me' ? save.name : n === 'dog' ? '꼬리' : n;
 
