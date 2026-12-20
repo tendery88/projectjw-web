@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>토닥 — 고철 더미의 작은 불빛</title>
 <meta name="claude:search" content="고철 언덕에서 깨어난 아주 오래된 가정용 로봇이 강아지 로봇 꼬리와 함께 파츠를 모으고 친구를 만나며 자기가 누구인지 알아 가는 옆 스크롤 탐험 게임. 어두운 겹겹 배경 속에 따뜻한 불빛이 도는 오리와 눈먼 숲 같은 분위기의 감성 플랫포머로, 뛰기 · 벽 차기 · 빛 발판 · 돌진을 차례로 얻는다. 다섯 장 이야기와 쉼터, 기억 조각, 사람 공부 노트가 있다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -94,23 +94,28 @@ button.pri .r{color:#ffe2b0}
 #panel .ch{color:var(--dim);font-size:.8em;margin-top:.8em}
 #fade{inset:0;background:#000;opacity:0;transition:opacity .8s}
 #fade.white{background:#fff6e6}
-#touch{inset:0;pointer-events:none}
+#touch{position:fixed!important;inset:0;pointer-events:none;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+#touch .b.dim{opacity:.38}
+#sound.away{display:none}
+#rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid;position:fixed;inset:0;z-index:50;place-items:center;align-content:center;gap:1em;background:#0b0710;color:#f3e2cc;font-size:17px;text-align:center;padding:2em}#rotate svg{width:84px;height:84px;fill:none;stroke:#ffcf8f;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;animation:rot 2.4s ease-in-out infinite}#rotate small{opacity:.6;font-size:.8em}}
+@keyframes rot{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 #touch .b{position:absolute;width:4.4em;height:4.4em;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(255,244,228,.2),rgba(255,236,210,.07));border:1px solid rgba(255,230,200,.38);box-shadow:0 .2em .8em rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-size:.95em;text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:auto;touch-action:none;transition:transform .08s,background .12s,opacity .3s}
 #touch .b.on{background:rgba(255,220,170,.38);transform:scale(.92)}
 #touch .b.hot{border-color:rgba(255,210,140,.95);box-shadow:0 0 1.1em rgba(255,180,100,.55);animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 .4em rgba(255,180,100,.25)}}
-.touch #sound{right:calc(2% + 3.8em);top:3.4%}
+
 #touch .b{flex-direction:column;gap:0;align-content:center;width:max(4.4em,60px);height:max(4.4em,60px)}
 #touch svg{width:62%;height:62%;fill:none;stroke:#fff2dc;stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.6))}
 #touch svg .t{stroke-width:2.6;opacity:.7}#touch svg .f{fill:#fff2dc;stroke:none}
 #touch .b span{font-size:max(.62em,10px);line-height:1;margin-top:-.1em;opacity:.85}
-#tmove{position:absolute;left:2.5%;bottom:5%;width:max(12.5em,176px);height:max(5.4em,76px);border-radius:999px;background:radial-gradient(ellipse at 50% 30%,rgba(255,244,228,.16),rgba(255,236,210,.05));border:1px solid rgba(255,230,200,.32);box-shadow:0 .2em .8em rgba(0,0,0,.35);display:flex;pointer-events:auto;touch-action:none;overflow:hidden}
+#tmove{position:absolute;left:calc(2.5% + var(--sl));bottom:5%;width:max(12.5em,176px);height:max(5.4em,76px);border-radius:999px;background:radial-gradient(ellipse at 50% 30%,rgba(255,244,228,.16),rgba(255,236,210,.05));border:1px solid rgba(255,230,200,.32);box-shadow:0 .2em .8em rgba(0,0,0,.35);display:flex;pointer-events:auto;touch-action:none;overflow:hidden}
 #tmove .half{flex:1;display:grid;place-items:center;transition:background .1s}
 #tmove .half svg{width:max(2.6em,36px);height:max(2.6em,36px)}
 #tmove .half.on{background:rgba(255,220,170,.28)}
 #tmove .knob{position:absolute;top:50%;left:50%;width:1.6em;height:1.6em;margin:-.8em;border-radius:50%;background:rgba(255,240,220,.35);opacity:0;transition:opacity .15s;pointer-events:none}
 #tmove.act .knob{opacity:1}
-#tj{right:3%;bottom:5%;width:max(5.6em,78px)!important;height:max(5.6em,78px)!important}#td{right:18%;bottom:6%}#ta{right:5%;bottom:33%}#tp{right:2%;top:3%;width:max(3em,42px)!important;height:max(3em,42px)!important}#tq{right:18%;bottom:33%}#tf{right:31%;bottom:7%}
+#tj{right:calc(3% + var(--sr));bottom:5%;width:max(5.6em,78px)!important;height:max(5.6em,78px)!important}#td{right:calc(max(18%,150px) + var(--sr));bottom:6%}#ta{right:calc(5% + var(--sr));bottom:max(33%,118px)}#tp{right:calc(2% + var(--sr));top:3%;width:max(3em,42px)!important;height:max(3em,42px)!important}#tq{right:calc(max(18%,150px) + var(--sr));bottom:max(33%,118px)}#tf{right:calc(max(31%,232px) + var(--sr));bottom:7%}
 #sound{right:1.2%;top:2%;pointer-events:auto;font-size:.8em;min-height:0;padding:.3em .7em;background:rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#card .tap,#narr .tap,#dlg .more,#menu h1,#card.chapter .k,#card.chapter .big,#touch .b.hot{animation:none}}
 </style>
@@ -133,6 +138,7 @@ button.pri .r{color:#ffe2b0}
       <div class="b" id="tj"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 25 L24 14 L34 25"/><path d="M24 15 V31"/><path class="t" d="M15 38 q3 -3 6 0 t6 0 t6 0"/></svg><span>뛰기</span></div><div class="b" id="td"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 24 H33"/><path d="M27 15 L37 24 L27 33"/><path class="t" d="M8 16 H17 M6 32 H15"/></svg><span>돌진</span></div><div class="b" id="ta"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 14 h28 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-16 l-7 6 v-6 h-5 a4 4 0 0 1 -4 -4 v-12 a4 4 0 0 1 4 -4 z"/><circle class="f" cx="17" cy="24" r="2"/><circle class="f" cx="24" cy="24" r="2"/><circle class="f" cx="31" cy="24" r="2"/></svg><span>말</span></div><div class="b" id="tp"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 14 V34 M30 14 V34"/></svg></div><div class="b" id="tq"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="11" y="17" width="26" height="17" rx="5"/><path d="M24 17 V11"/><circle class="f" cx="24" cy="10" r="2.4"/><circle class="f" cx="19" cy="25" r="2.4"/><circle class="f" cx="29" cy="25" r="2.4"/><path class="t" d="M8 39 H40"/></svg><span>로봇</span></div><div class="b" id="tf"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 20 a11 11 0 0 1 19 -4"/><path d="M33 9 V16 H26"/><path d="M34 28 a11 11 0 0 1 -19 4"/><path d="M15 39 V32 H22"/></svg><span>바꿈</span></div>
     </div>
     <div id="fade"></div>
+    <div id="rotate"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M29 46 h6"/></svg><div>휴대폰을 가로로 돌려 주세요</div><small>토닥은 가로 화면에서 걷습니다</small></div>
     <button id="sound" hidden>소리 켬</button>
   </div>
 </div>
@@ -5225,7 +5231,8 @@ if (isTouch) { $('touch').hidden = false; $('stage').classList.add('touch'); }
 const touchUi = { show: null, bots: null, hot: null, dash: null };
 function updTouch() {
   if (!isTouch) return;
-  const show = st.mode === 'play' && !!st.w && !st.paused && $('menu').hidden && $('panel').hidden, bots = save.bots.length > 0, hot = !!(show && st.w.near && !st.busy), dash = !!(st.w && st.w.ab.jet);
+  const busyHide = st.busy === 'talk' || st.busy === 'narr' || st.busy === 'card' || st.busy === 'cred';
+  const show = st.mode === 'play' && !!st.w && !st.paused && $('menu').hidden && $('panel').hidden && !busyHide, bots = save.bots.length > 0, hot = !!(show && st.w.near && !st.busy), dash = !!(st.w && st.w.ab.jet);
   if (dash !== touchUi.dash) { touchUi.dash = dash; $('td').hidden = !dash; }
   if (show !== touchUi.show) {
     touchUi.show = show; $('touch').hidden = !show;
@@ -5233,6 +5240,10 @@ function updTouch() {
   }
   if (bots !== touchUi.bots) { touchUi.bots = bots; $('tq').hidden = $('tf').hidden = !bots; }
   if (hot !== touchUi.hot) { touchUi.hot = hot; $('ta').classList.toggle('hot', hot); }
+  const dim = show && !hot && !st.busy;
+  if (dim !== touchUi.dim) { touchUi.dim = dim; $('ta').classList.toggle('dim', dim); }
+  const snd = st.mode === 'play' || st.mode === 'camp';
+  if (snd !== touchUi.snd) { touchUi.snd = snd; $('sound').classList.toggle('away', snd); }
 }
 // 버튼: 누른 손가락을 붙잡아 두어(setPointerCapture) 살짝 벗어나도 떼지 않은 것으로 본다
 [['tj', 'jump'], ['td', 'dash'], ['ta', 'act'], ['tp', 'pause'], ['tq', 'bot'], ['tf', 'botNext']].forEach(([id, k]) => {
@@ -5261,6 +5272,11 @@ function updTouch() {
   pad.addEventListener('pointermove', e => { if (e.pointerId === id) { e.preventDefault(); move(e); } });
   const end = e => { if (e.pointerId !== id) return; id = null; pad.classList.remove('act'); set(0, false); };
   pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
+}
+function goFull() {
+  if (!isTouch || document.fullscreenElement) return;
+  const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+  try { const pr = rq && rq.call(el, { navigationUI: 'hide' }); if (pr && pr.then) pr.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (_) {} }).catch(() => {}); } catch (_) {}
 }
 $('sound').onclick = () => { S.setMuted(!S.muted); $('sound').textContent = S.muted ? '소리 끔' : '소리 켬'; };
 
@@ -5688,9 +5704,10 @@ $('ui').addEventListener('click', e => {
   else if (a === 'close') { $('panel').hidden = true; if (st.mode === 'camp') campMenu(); else if (st.mode === 'title') titleMenu(); else if (st.mode === 'end') endMenu(); else pauseMenu(); }
   else if (a === 'go') { closeMenus(); fadeTo(() => startLevel(st.li + 1)); }
   else if (a === 'title') { closeMenus(); toTitle(); }
-  else if (a === 'new') { closeMenus(); newGame(); }
-  else if (a === 'cont') { closeMenus(); cont(); }
+  else if (a === 'new') { goFull(); closeMenus(); newGame(); }
+  else if (a === 'cont') { goFull(); closeMenus(); cont(); }
   else if (a === 'resume') { closeMenus(); st.paused = false; }
+  else if (a === 'snd') { $('sound').click(); b.textContent = S.muted ? '소리 켜기' : '소리 끄기'; }
   else if (a === 'retry') { closeMenus(); st.paused = false; fadeTo(() => startLevel(st.li, true)); }
 });
 
@@ -5774,8 +5791,12 @@ function cont() {
   if (s.at === 'camp') toCamp(s.ch - 1); else startLevel(s.ch);
 }
 function pauseMenu() {
-  menu(`<h2>잠깐 멈춤</h2><button data-a="resume" class="pri">계속하기</button><button data-a="retry">이 장 처음부터</button><button data-a="mem">기억 조각</button><button data-a="note">사람 공부 노트</button><button data-a="title">처음 화면</button>`, 'pause');
+  menu(`<h2>잠깐 멈춤</h2><button data-a="resume" class="pri">계속하기</button><button data-a="retry">이 장 처음부터</button><button data-a="mem">기억 조각</button><button data-a="note">사람 공부 노트</button>${isTouch ? `<button data-a="snd">${S.muted ? '소리 켜기' : '소리 끄기'}</button>` : ''}<button data-a="title">처음 화면</button>`, 'pause');
 }
+// 휴대폰을 세로로 돌리거나 다른 앱으로 나가면 저절로 멈춘다
+function autoPause() { if (st.mode === 'play' && !st.paused && !st.busy) { st.paused = true; pauseMenu(); } }
+if (isTouch) { const pm = matchMedia('(orientation:portrait)'); const f = () => { if (pm.matches) autoPause(); }; pm.addEventListener ? pm.addEventListener('change', f) : pm.addListener(f); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 function fadeTo(fn, white) {
   const f = $('fade'); f.classList.toggle('white', !!white); f.style.opacity = 1;
   setTimeout(() => { fn(); setTimeout(() => { f.style.opacity = 0; }, 120); }, 820);
