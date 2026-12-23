@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가나디 생각주머니</title>
+<meta name="claude:search" content="작은 GPT 뇌를 가진 가나디를 키우는 다마고치 게임. 밥을 주고 놀아 주고 말을 걸면, 가나디가 브라우저 안의 아주 작은 언어 모델로 직접 대답한다. 잠을 자는 동안 그날 칭찬받은 말과 가르친 말을 실제로 학습하고, 옹알이에서 어른 말투까지 자란다. 기억 수첩, 꿈 일기, 생각 엿보기 화면이 있다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff4e8,#1b1626);--ink:light-dark(#3b2a20,#f3e9df);--soft:light-dark(#7a5f4e,#b9a9c9);
+  --card:light-dark(#ffffff,#262036);--line:light-dark(#f0dcc8,#3a3150);--acc:#ff5a7a;--acc2:light-dark(#2f9d8f,#6fd3c3);
+  --btn:light-dark(#ffe6cf,#342b48)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.jua{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#app{max-width:1180px;margin:0 auto;padding:12px 16px 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){#app{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:34px;line-height:1.05;margin:0}
+.chip{font-family:Jua;font-size:15px;padding:4px 12px;border-radius:99px;background:var(--acc);color:#fff}
+.chip.alt{background:var(--btn);color:var(--ink)}
+header .grow{flex:1}
+
+/* 방 */
+#room{position:relative;aspect-ratio:4/3.2;border-radius:22px;overflow:hidden;background:var(--wall,#ffcf9f);transition:background 2s;box-shadow:0 2px 0 var(--line)}
+#win{position:absolute;left:7%;top:9%;width:30%;height:34%;border-radius:12px;border:7px solid #fff6ea;background:var(--sky,#9fdcff);transition:background 2s;overflow:hidden}
+#win::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:6px solid #fff6ea}
+#sun{position:absolute;width:26%;aspect-ratio:1;border-radius:50%;right:12%;top:16%;background:var(--sunc,#ffe76a);transition:all 2s}
+#frame{position:absolute;right:9%;top:12%;width:17%;aspect-ratio:1;background:#fff6ea;border-radius:8px;padding:6px;transform:rotate(3deg)}
+#frame div{width:100%;height:100%;border-radius:4px;background:linear-gradient(#ffd6e0,#ffb3c6)}
+#floor{position:absolute;left:0;right:0;bottom:0;height:30%;background:var(--floor,#e8a97a);transition:background 2s}
+#rug{position:absolute;left:22%;right:22%;bottom:7%;height:13%;border-radius:50%;background:var(--rug,#ff8fa8);opacity:.75}
+#bowl{position:absolute;left:10%;bottom:10%;width:13%;height:6%;border-radius:0 0 40px 40px;background:#5aa9e6}
+#bowl.full::before{content:"";position:absolute;left:8%;right:8%;top:-40%;height:60%;border-radius:50% 50% 0 0;background:#f3c98b}
+#pet{position:absolute;left:50%;bottom:9%;width:42%;transform:translateX(-50%);transform-origin:50% 100%;transition:width .6s}
+#pet img{width:100%;display:block;filter:drop-shadow(0 6px 0 rgba(0,0,0,.08))}
+#pet.bob img{animation:bob 2.4s ease-in-out infinite}
+#pet.hop img{animation:hop .45s ease-out 2}
+@keyframes bob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-3%) scaleY(1.02)}}
+@keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-14%)}}
+#egg{position:absolute;left:50%;bottom:12%;width:22%;aspect-ratio:.78;transform:translateX(-50%);border-radius:50% 50% 46% 46%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff,#fff3dc 60%,#f6d9a8);border:4px solid #3b2a20;cursor:pointer;animation:wob 1.8s ease-in-out infinite}
+#egg::after{content:"";position:absolute;left:18%;right:18%;top:45%;height:12%;background:repeating-linear-gradient(90deg,#ff8fa8 0 12px,transparent 12px 20px);border-radius:6px}
+@keyframes wob{0%,100%{transform:translateX(-50%) rotate(-4deg)}50%{transform:translateX(-50%) rotate(4deg)}}
+.poop{position:absolute;bottom:8%;width:7%;aspect-ratio:1}
+#bubble{position:absolute;left:50%;top:5%;transform:translateX(-50%);max-width:78%;background:#fff;color:#3b2a20;border:3px solid #3b2a20;border-radius:18px;padding:8px 16px;font-family:Jua;font-size:clamp(17px,3.6vw,24px);line-height:1.3;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;white-space:pre-wrap}
+#bubble.on{opacity:1}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-13px;margin-left:-10px;border:10px solid transparent;border-top-color:#3b2a20;border-bottom:0}
+#zzz{position:absolute;right:26%;bottom:44%;font-family:Jua;font-size:30px;color:#fff;opacity:0}
+#night{position:absolute;inset:0;background:#0b0820;opacity:0;transition:opacity 1.2s;pointer-events:none}
+.sleeping #night{opacity:.62}.sleeping #zzz{opacity:1;animation:z 2s infinite}
+@keyframes z{0%{transform:translateY(0);opacity:0}30%{opacity:1}100%{transform:translateY(-40px);opacity:0}}
+#dream{position:absolute;left:8%;right:8%;top:8%;text-align:center;color:#e9e2ff;font-family:Jua;font-size:20px;opacity:0;transition:opacity .5s}
+.sleeping #dream{opacity:1}
+#dream small{display:block;font-family:"Gowun Dodum";font-size:14px;opacity:.8}
+#heart{position:absolute;left:50%;top:40%;font-family:Jua;color:var(--acc);font-size:34px;opacity:0;pointer-events:none}
+#heart.go{animation:up 1s ease-out}
+@keyframes up{0%{opacity:0;transform:translate(-50%,0)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-70px)}}
+#fb{position:absolute;left:50%;top:calc(5% + var(--bh,60px) + 18px);transform:translateX(-50%);display:none;gap:8px}
+#fb.on{display:flex}
+#fb button{border:0;border-radius:99px;padding:6px 14px;font-family:Jua;font-size:15px;background:#fff;color:#3b2a20;box-shadow:0 2px 0 rgba(0,0,0,.15);min-height:36px}
+#fb .good{background:var(--acc);color:#fff}
+
+/* 상태 */
+#meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 14px;margin-top:12px}
+.m{font-size:14px}
+.m b{font-family:Jua;font-weight:400;font-size:15px;display:flex;justify-content:space-between}
+.bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--acc2);transition:width .6s}
+.bar i.low{background:var(--acc)}
+
+/* 말 · 단추 */
+#talk{display:flex;gap:8px;margin-top:14px}
+#say{flex:1;font:16px "Gowun Dodum";padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:48px}
+.big{border:0;border-radius:14px;padding:0 18px;background:var(--acc);color:#fff;font-family:Jua;font-size:18px;min-height:48px}
+.big:disabled{opacity:.45}
+#hints{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#hints button{border:1px solid var(--line);background:transparent;border-radius:99px;padding:5px 12px;font-size:14px;min-height:34px;color:var(--soft)}
+#acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+#acts button{border:0;border-radius:14px;background:var(--btn);min-height:56px;font-family:Jua;font-size:17px;padding:6px 2px;line-height:1.1}
+#acts button small{display:block;font-family:"Gowun Dodum";font-size:12px;color:var(--soft);margin-top:2px}
+#acts button:disabled{opacity:.4}
+@media(max-width:420px){#acts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* 머릿속 */
+#mind{display:grid;gap:12px}
+.card{background:var(--card);border-radius:18px;padding:14px 16px;border:1px solid var(--line)}
+.card h2{font-size:21px;margin:0 0 6px}
+.card p{margin:4px 0;color:var(--soft);font-size:14px}
+#brain{display:flex;align-items:center;gap:16px}
+#brain svg{flex:none}
+#brain .n{font-family:Jua;font-size:32px;line-height:1}
+#steps{display:flex;gap:4px;margin-top:8px}
+#steps span{flex:1;text-align:center;font-family:Jua;font-size:14px;padding:4px 0;border-radius:8px;background:var(--line);color:var(--soft)}
+#steps span.on{background:var(--acc);color:#fff}
+#steps span.done{background:var(--acc2);color:#fff}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:6px 0 0}
+dt{color:var(--soft);font-size:14px}dd{margin:0;font-family:Jua;font-size:17px}
+ul.lst{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:5px}
+ul.lst li{display:flex;gap:8px;align-items:center;font-size:15px;background:var(--bg);border-radius:10px;padding:5px 8px}
+ul.lst li span{flex:1}
+ul.lst li em{font-style:normal;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--acc2);color:#fff}
+ul.lst li em.neg{background:var(--acc)}
+ul.lst li button{border:0;background:transparent;color:var(--soft);min-width:32px;min-height:32px;font-size:18px}
+.empty{color:var(--soft);font-size:14px}
+#peek .tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+#peek .tags span{font-size:13px;padding:2px 8px;border-radius:8px;background:var(--btn)}
+#peek .tags span.who{background:var(--acc);color:#fff}
+#peek ol{margin:6px 0 0;padding-left:20px;font-size:15px}
+#peek ol li.pick{font-family:Jua;color:var(--acc)}
+#curve{width:100%;height:70px;display:block}
+.note{font-size:13px;color:var(--soft);margin-top:4px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;font-family:Jua;font-size:22px;text-align:center}
+#load small{display:block;font-family:"Gowun Dodum";font-size:14px;color:var(--soft)}
+#reset{border:0;background:transparent;color:var(--soft);font-size:13px;text-decoration:underline;min-height:32px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="load">가나디 뇌를 불러오는 중<small id="loadp">0 KB</small></div>
+<div id="app">
+  <section>
+    <header>
+      <h1>가나디 생각주머니</h1>
+      <span class="chip" id="stagechip">알</span>
+      <span class="chip alt" id="daychip">1일째</span>
+      <span class="grow"></span>
+      <span class="jua" id="clock"></span>
+    </header>
+    <div id="room" style="margin-top:10px">
+      <div id="win"><div id="sun"></div></div>
+      <div id="frame"><div></div></div>
+      <div id="floor"></div><div id="rug"></div><div id="bowl"></div>
+      <div id="poops"></div>
+      <div id="egg" title="톡톡 두드려 보세요"></div>
+      <div id="pet" hidden><img id="petimg" alt="가나디"></div>
+      <div id="heart">♥</div>
+      <div id="night"></div>
+      <div id="zzz">Z z</div>
+      <div id="dream"></div>
+      <div id="bubble"></div>
+      <div id="fb"><button class="good" id="fbgood">잘했어</button><button id="fbbad">그건 아니야</button></div>
+    </div>
+    <div id="meters"></div>
+    <form id="talk" autocomplete="off">
+      <input id="say" maxlength="40" placeholder="가나디에게 말하기 (예: 안녕, 내 이름은 민수야)" aria-label="가나디에게 할 말">
+      <button class="big" id="sendbtn">말하기</button>
+    </form>
+    <div id="hints"></div>
+    <div id="acts"></div>
+  </section>
+
+  <aside id="mind">
+    <div class="card" id="brain">
+      <svg width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+        <circle cx="39" cy="39" r="36" fill="var(--btn)"/>
+        <g id="neurons"></g>
+      </svg>
+      <div style="flex:1">
+        <h2>가나디의 뇌</h2>
+        <div><span class="n" id="params">84만</span> <span class="note">개 연결 · 아주 작은 GPT</span></div>
+        <div id="steps"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>기억 수첩</h2>
+      <dl id="memo"></dl>
+      <p class="note">"내 이름은 ○○야", "네 이름은 ○○야", "네가 좋아하는 건 ○○야"라고 말하면 적어 둬요. 가나디는 말할 때마다 이 수첩을 읽어요.</p>
+    </div>
+    <div class="card">
+      <h2>오늘 밤 배울 것</h2>
+      <ul class="lst" id="diary"></ul>
+      <p class="note">"따라해 ○○"로 말을 가르치거나, 대답에 "잘했어 · 그건 아니야"를 눌러 주세요. 잠을 자는 동안 뇌가 진짜로 학습해요.</p>
+    </div>
+    <div class="card">
+      <h2>꿈 일기</h2>
+      <svg id="curve" aria-label="잠자며 배운 정도"></svg>
+      <div id="dreams"><p class="empty">아직 잔 적이 없어요.</p></div>
+    </div>
+    <div class="card" id="peek">
+      <h2>생각 엿보기</h2>
+      <div id="peekbody"><p class="empty">말을 걸면 가나디가 무엇을 보고 생각했는지 여기 보여요.</p></div>
+    </div>
+    <button id="reset">처음부터 다시 키우기</button>
+  </aside>
+</div>
+<script src="mind.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
