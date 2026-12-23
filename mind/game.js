@@ -1,4 +1,4 @@
-/* 가나디 생각주머니 — 게임 쪽.
+/* 생각주머니(아기 티라노 · 옛 가나디) — 게임 쪽.
  * 뇌(작은 GPT)는 worker.js에서 돈다. 여기서는 상태 · 기억 · 장면 꼬리표를 만들어 뇌에게 묻고, 잠잘 때 배울 것을 넘긴다.
  */
 {
@@ -15,21 +15,27 @@ const STAGE_KO = { egg: "알", babble: "옹알이", baby: "아기", kid: "어린
 const STAGE_SLEEPS = { babble: 0, baby: 1, kid: 3, adult: 6 };   // 이만큼 자면 그 단계
 const BRAIN_FILE = { babble: "babble", baby: "baby", kid: "kid", adult: "adult" };
 const REPLAY_FILE = { babble: "baby", baby: "baby", kid: "kid", adult: "adult" };
-const PET_SIZE = { babble: 30, baby: 34, kid: 40, adult: 46 };
+const PET_SIZE = { babble: 30, baby: 32, kid: 36, adult: 39 };   // 화면 칸 너비 중 몸 너비(%) — 걷기 끝 막기
+// 도트 그림(img/s): 단계 그림 넷(알 · 갓난 · 아기 · 어린이 · 어른, a/b 두 칸) + 표정 그림 둘(A 시트 키 47 · F 시트 키 38)
+const BODY = { babble: 34, baby: 36, kid: 41, adult: 44 };          // 단계 그림의 키(도트). 화면 높이 = 96도트로 그린다
+const STAGE_IMG = { babble: "newborn", baby: "baby", kid: "kid", adult: "adult" };
+const SPR_H = { adult_a: 44, adult_b: 45, angry: 47, baby_a: 36, baby_b: 36, bath: 40, curious: 40, eat: 47, egg_a: 25, egg_b: 26, happy: 49,
+  hungry: 41, idle: 47, kid_a: 41, kid_b: 41, love: 38, med: 37, newborn_a: 34, newborn_b: 34, pet: 40, play: 39, proud: 40, sad: 47, sick: 47,
+  sleep: 47, sulky: 38, surprised: 40, talk: 38, think: 50, wave: 38 };
+const SHEET_A = new Set(["idle", "happy", "eat", "sleep", "sad", "sick", "angry", "think"]);
 const stageFor = (sleeps) => sleeps >= 6 ? "adult" : sleeps >= 3 ? "kid" : sleeps >= 1 ? "baby" : "babble";
 
-const FACE = {
-  idle: ["1_04", "3_03", "1_08", "2_06", "1_15"], happy: ["1_01", "3_07", "3_22"], love: ["1_20", "1_25"], pet: ["2_32"],
-  hungry: ["3_06"], eat: ["2_27"], sleep: ["1_07", "1_17"], sleepy: ["2_02"], sad: ["1_14", "1_10", "2_10"],
-  scold: ["2_17", "1_26"], curious: ["2_14", "1_12"], sick: ["1_23", "3_02"], play: ["3_31", "2_20"], bath: ["3_12"],
-  med: ["3_29"], wave: ["1_03"], sulky: ["3_28"], talk: ["2_28", "2_11"], hatch: ["2_24"],
+const FACE = {   // "@" = 지금 단계의 서 있는 그림(두 칸 번갈아)
+  idle: ["@"], happy: ["happy", "proud"], love: ["love"], pet: ["pet"], hungry: ["hungry"], eat: ["eat"], sleep: ["sleep"], sleepy: ["sleep"],
+  sad: ["sad"], scold: ["sad", "sulky"], curious: ["curious", "think"], sick: ["sick"], play: ["play"], bath: ["bath"], med: ["med"],
+  wave: ["wave"], sulky: ["sulky", "angry"], talk: ["talk"], hatch: ["surprised"],
 };
 
 // ------------------------------------------------------------ 저장
 const KEY = "ganadi-mind.save.v1";
 function fresh() {
   return { v: 1, born: now(), stage: "egg", sleeps: 0, full: 70, joy: 70, energy: 80, clean: 100, bond: 10, sick: false,
-    poops: 0, poopAt: 0, badSince: 0, mem: { pet: "가나디", like: pick(["공", "고구마", "치즈", "담요", "사과", "산책", "뼈다귀", "딸기"]) },
+    poops: 0, poopAt: 0, badSince: 0, mem: { pet: "티노", like: pick(["공", "고구마", "치즈", "담요", "사과", "산책", "고기 뼈", "딸기"]) },
     diary: [], learned: [], dreams: [], last: now(), asleep: false, prev: null, eggTaps: 0, relearn: false, talks: 0,
     thoughts: [], pending: null };
 }
@@ -43,6 +49,7 @@ function load() {
 function patch(s) {   // 예전 저장에 없던 칸
   s.thoughts = s.thoughts || [];
   if (s.pending === undefined) s.pending = null;
+  if (s.mem && s.mem.pet === "가나디") s.mem.pet = "티노";   // v5: 강아지 가나디 → 아기 티라노 티노
   return s;
 }
 function save() {
@@ -137,7 +144,7 @@ function tags(over = {}) {
   Object.assign(st, over);
   let h = `{배${st.배}}{기${st.기}}{졸${st.졸}}{병${st.병}}{똥${st.똥}}{정${st.정}}{${st.때}}`;
   if (S.mem.owner) h += "{주인=}" + S.mem.owner;
-  h += "{나=}" + (S.mem.pet || "가나디");
+  h += "{나=}" + (S.mem.pet || "티노");
   if (S.mem.like) h += "{좋아=}" + S.mem.like;
   if (S.mem.ownLike) h += "{주인좋아=}" + S.mem.ownLike;
   return h + "{기억끝}";
@@ -185,13 +192,13 @@ function listen(line) {
   const out = {};
   let m;
   if ((m = line.match(new RegExp("(?:내\\s*이름은|나는|난|날|나를)\\s*" + NAME + END + "(?=\\s|$|[!.~?,]|\\s*불러)")))) {
-    if (!/^(누구|뭐|최고|바보|사람|강아지)$/.test(m[1])) out.owner = m[1];
+    if (!/^(누구|뭐|최고|바보|사람|강아지|공룡|티라노)$/.test(m[1])) out.owner = m[1];
   }
   if ((m = line.match(new RegExp("(?:네\\s*이름은|(?:넌|너는)\\s*(?:이제부터|오늘부터))\\s*" + NAME + "\\s*(?:이야|야)")))) out.pet = m[1];
   if ((m = line.match(/^(?:나는|난|저는)\s*([가-힣a-zA-Z]{1,7})\s*(?:제일\s*|진짜\s*|정말\s*|가장\s*)?좋아/)) ||
       (m = line.match(/내가\s*(?:제일\s*)?좋아하는\s*(?:건|것은|거는|게)\s*([가-힣a-zA-Z]{1,7}?)\s*(?:이야|야|이에요|예요)/))) {
     const w = stripJosa(m[1]);
-    if (w && !/^(너|네|가나디|누구|뭐|너무|정말|진짜|다|그거|이거)$/.test(w)) out.ownLike = w;
+    if (w && !/^(너|네|티노|티라노|누구|뭐|너무|정말|진짜|다|그거|이거)$/.test(w)) out.ownLike = w;
   } else if ((m = line.match(new RegExp("좋아하는\\s*(?:건|것은|거는|게)\\s*" + NAME + "\\s*(?:이야|야)")))) out.like = m[1];
   if ((m = line.match(/^(?:따라\s*해\s*봐|따라\s*해)\s*[:,]?\s*(.{1,14})$/)) || (m = line.match(/^(.{1,14}?)\s*(?:라고\s*)?(?:해\s*봐|말해\s*봐)$/))) {
     out.teach = m[1].replace(/["'“”]/g, "").trim();
@@ -401,7 +408,7 @@ async function onAnswer(line) {
 }
 function renderPending() {
   const p = S.pending && now() - S.pending.at < ASK_WAIT ? S.pending : null;
-  $("say").placeholder = p ? `가나디가 물어봤어요: "${p.q}" (대답해 주세요)` : "가나디에게 말하기 (예: 안녕, 내 이름은 민수야)";
+  $("say").placeholder = p ? `${S.mem.pet}${hasJong(S.mem.pet.slice(-1)) ? "이" : "가"} 물어봤어요: "${p.q}" (대답해 주세요)` : `${S.mem.pet}에게 말하기 (예: 안녕, 내 이름은 민수야)`;
   document.body.classList.toggle("asking", !!p);
 }
 
@@ -445,7 +452,7 @@ const ACTS = [
   ["간식", "기분 조금", () => act("간식", () => { S.full = clamp(S.full + 12, 0, 100); S.joy = clamp(S.joy + 10, 0, 100); S.bond = clamp(S.bond + 2, 0, 100); }, "eat")],
   ["놀기", "기운이 들어요", () => act("놀기", () => { if (S.energy > 15) { S.joy = clamp(S.joy + 25, 0, 100); S.energy -= 10; S.full -= 5; S.bond = clamp(S.bond + 3, 0, 100); } }, "play")],
   ["쓰담", "친해져요", () => act("쓰담", () => { S.joy = clamp(S.joy + 8, 0, 100); S.bond = clamp(S.bond + 4, 0, 100); }, "pet")],
-  ["산책", "기분 많이", () => act("놀기", () => { if (S.energy > 15) { S.joy = clamp(S.joy + 20, 0, 100); S.energy -= 15; S.full -= 8; S.clean -= 10; S.bond = clamp(S.bond + 3, 0, 100); } }, "happy")],
+  ["산책", "기분 많이", () => act("놀기", () => { if (S.energy > 15) { walkScene(); S.joy = clamp(S.joy + 20, 0, 100); S.energy -= 15; S.full -= 8; S.clean -= 10; S.bond = clamp(S.bond + 3, 0, 100); } }, "happy")],
   ["씻기", "응가 치우기", () => act("씻기", () => { S.clean = 100; S.poops = 0; S.joy -= 3; renderPoops(); }, "bath")],
   ["약", "아플 때", () => act("약", () => { if (S.sick) { S.sick = false; S.badSince = 0; } else S.joy -= 5; }, "med")],
   ["칭찬", "방금 한 말", () => feedback(true)],
@@ -613,26 +620,40 @@ function hatch() {
 
 // ------------------------------------------------------------ 그리기
 let curFace = "", curImg = "";
+let frameB = false;
 function setFace(k) {
   if (S.stage === "egg") return;
   if (k === curFace && curImg) return;
   curFace = k;
-  const f = FACE[k] || FACE.idle;
-  curImg = f.length > 1 && k === "idle" ? f[Math.floor((now() / 20000) % f.length)] : pick(f);
-  $("petimg").src = `img/${curImg}.png`;
+  curImg = pick(FACE[k] || FACE.idle);
+  drawPet();
+}
+function drawPet() {
+  if (S.stage === "egg") { $("eggimg").src = `img/s/egg_${frameB ? "b" : "a"}.png`; return; }
+  const st = S.stage, body = BODY[st] || 36;
+  const name = curImg === "@" || !curImg ? `${STAGE_IMG[st]}_${frameB ? "b" : "a"}` : curImg;
+  const sheet = curImg === "@" || !curImg ? body : SHEET_A.has(name) ? 47 : 38;
+  const pet = $("pet"), img = $("petimg");
+  pet.style.setProperty("--ph", (body / 96 * 100) + "%");
+  img.style.setProperty("--ih", ((SPR_H[name] || sheet) / sheet * 100) + "%");
+  const src = `img/s/${name}.png`;
+  if (!img.src.endsWith(src)) img.src = src;
 }
 function hop() { const p = $("pet"); p.classList.remove("hop"); void p.offsetWidth; p.classList.add("hop"); }
 function heart() { const h = $("heart"); h.classList.remove("go"); void h.offsetWidth; h.classList.add("go"); }
 function bowl() { $("bowl").classList.add("full"); setTimeout(() => $("bowl").classList.remove("full"), 4000); }
+let walkUntil = 0;
+function walkScene() { walkUntil = now() + 9000; renderClock(); setTimeout(renderClock, 9100); }
 function renderPoops() {
   $("poops").innerHTML = Array.from({ length: Math.min(S.poops, 4) }, (_, i) =>
-    `<svg class="poop" style="left:${68 + i * 7}%" viewBox="0 0 40 40" aria-label="응가"><path d="M6 34h28c3 0 4-5 0-6 3-1 2-6-2-6 2-2 0-6-4-6 0-4-4-6-6-8 0 4-6 4-6 8-4 0-6 4-4 6-4 0-5 5-2 6-4 1-3 6 0 6z" fill="#9a6a3f" stroke="#3b2a20" stroke-width="2"/></svg>`).join("");
+    `<img class="poop" src="img/p/poop.png" alt="응가" style="left:${64 + i * 8}%">`).join("");
 }
 const SKY = { 아침: ["#bfe8ff", "#ffe9a8", "#ffd2a6", "#eaa977"], 낮: ["#8fd3ff", "#ffe066", "#ffcf9f", "#e8a97a"],
   저녁: ["#ffb38a", "#ff7b5a", "#f5b99a", "#d9936b"], 밤: ["#1d2150", "#f4f1c9", "#5b5689", "#3d3a66"] };
 function renderClock() {
-  const d = new Date(), tod = timeOfDay(), c = SKY[tod], r = $("room").style;
-  r.setProperty("--sky", c[0]); r.setProperty("--sunc", c[1]); r.setProperty("--wall", c[2]); r.setProperty("--floor", c[3]);
+  const d = new Date(), tod = timeOfDay(), r = $("room").style;
+  const room = now() < walkUntil ? "walk" : { 아침: "morning", 낮: "day", 저녁: "evening", 밤: "night" }[tod] || "day";
+  r.setProperty("--roomimg", `url(img/r/${room}.png)`);
   $("clock").textContent = `${tod} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 function renderMeters() {
@@ -642,7 +663,7 @@ function renderMeters() {
     (S.sick ? `<div class="m"><b><span style="color:var(--acc)">아파요</span></b><div class="note">약을 주세요</div></div>` : "");
 }
 function renderMemo() {
-  const rows = [["내 이름", S.mem.owner || "아직 몰라요"], ["내가 좋아하는 것", S.mem.ownLike || "아직 몰라요"], ["가나디 이름", S.mem.pet], ["가나디가 좋아하는 것", S.mem.like || "-"],
+  const rows = [["내 이름", S.mem.owner || "아직 몰라요"], ["내가 좋아하는 것", S.mem.ownLike || "아직 몰라요"], ["아기 공룡 이름", S.mem.pet], ["아기 공룡이 좋아하는 것", S.mem.like || "-"],
     ["잔 횟수", S.sleeps + "번"], ["배운 말", [...new Set(S.learned.filter(d => d.kind === "teach").map(d => d.label))].slice(-6).join(", ") || "-"]];
   $("memo").innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("");
 }
@@ -658,7 +679,7 @@ function renderThoughts() {
   el.innerHTML = S.thoughts.length ? S.thoughts.slice(0, 12).map(x => {
     const d = new Date(x.at);
     return `<li><em class="${x.by === "memo" ? "neg" : ""}">${esc(x.a === "기억" ? "기억" : ACT_KO[x.a] || x.a)}</em><span>${esc(x.t)}</span><small>${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}</small></li>`;
-  }).join("") : `<li class="empty" style="background:none">조용히 있으면 가나디가 스스로 생각해요.</li>`;
+  }).join("") : `<li class="empty" style="background:none">조용히 있으면 스스로 생각해요.</li>`;
 }
 function renderDreams() {
   const d = S.dreams;
@@ -699,7 +720,7 @@ function renderStage() {
   $("daychip").textContent = `${S.sleeps + 1}일째`;
   const order = ["babble", "baby", "kid", "adult"], cur = order.indexOf(S.stage);
   $("steps").innerHTML = order.map((s, i) => `<span class="${i < cur ? "done" : i === cur ? "on" : ""}" title="잠 ${STAGE_SLEEPS[s]}번">${STAGE_KO[s]}</span>`).join("");
-  $("pet").style.width = (PET_SIZE[S.stage] || 34) + "%";
+  drawPet();
   // 뇌 그림: 단계가 오를수록 불이 켜진다
   const lit = [0.15, 0.15, 0.4, 0.7, 1][STAGES.indexOf(S.stage)];
   let svg = "", k = 0;
@@ -720,7 +741,11 @@ function lockUI() {
 async function start() {
   S = load();
   offline();
-  $("acts").innerHTML = ACTS.map(([n, s], i) => `<button data-act="${i}">${n}<small>${s}</small></button>`).join("");
+  const ICON = ["food", "snack", "play", "pet", "walk", "bath", "med", "praise", "scold", "sleep"];
+  $("acts").innerHTML = ACTS.map(([n, s], i) => `<button data-act="${i}"><img src="img/i/${ICON[i]}.png" alt="">${n}<small>${s}</small></button>`).join("");
+  // 기계 단추: 왼쪽 밥 · 가운데 쓰담 · 오른쪽 놀기 (알일 땐 셋 다 알 두드리기)
+  [["hwA", 0], ["hwB", 3], ["hwC", 2]].forEach(([id, i]) => { $(id).onclick = () => { if (S.stage === "egg") $("egg").onclick(); else if (!S.asleep) ACTS[i][2](); }; });
+  setInterval(() => { if (curImg === "@" || S.stage === "egg") { frameB = !frameB; drawPet(); } }, 700);
   const HINTS = ["안녕", "내 이름은 민수야", "나는 피자 좋아해", "따라해 사랑해", "기분 어때?", "뭐 좋아해?", "내가 뭐 좋아하게?", "네 이름은 콩이야", "나 오늘 힘들어", "놀자"];
   $("hints").innerHTML = HINTS.map(h => `<button type="button">${h}</button>`).join("");
   $("hints").onclick = (e) => { if (e.target.tagName === "BUTTON") { $("say").value = e.target.textContent; $("say").focus(); } };
