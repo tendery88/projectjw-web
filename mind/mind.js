@@ -14,6 +14,7 @@
       this.END = this.idx.get("{끝}");
       this.ME = this.idx.get("{나}");
       this.nTags = vocab.findIndex(t => t[0] !== "{");
+      this.acts = new Set(vocab.map((t, i) => t.startsWith("{할일:") ? i : -1).filter(i => i >= 0));   // 생각 끝에 붙는 할 일
       const r = (a, b) => [this.idx.get(String.fromCharCode(a)), this.idx.get(String.fromCharCode(b))];
       [this.cho0, this.cho1] = r(0x1100, 0x1112);
       [this.jung0, this.jung1] = r(0x1161, 0x1175);
@@ -43,10 +44,10 @@
     isCho(t) { return t >= this.cho0 && t <= this.cho1; }
     isJung(t) { return t >= this.jung0 && t <= this.jung1; }
     isJong(t) { return t >= this.jong0 && t <= this.jong1; }
-    /** prev 다음에 나와도 되는가: 초성 뒤엔 중성만, 종성은 중성 바로 뒤에만, 꼬리표는 {끝}만 */
-    allowed(prev, t) {
+    /** prev 다음에 나와도 되는가: 초성 뒤엔 중성만, 종성은 중성 바로 뒤에만, 꼬리표는 {끝}만(생각할 때는 {할일:X}도) */
+    allowed(prev, t, acts) {
       if (this.isCho(prev)) return this.isJung(t);
-      if (t < this.nTags) return t === this.END;
+      if (t < this.nTags) return t === this.END || (!!acts && this.acts.has(t));
       if (this.isJung(t)) return false;
       if (this.isJong(t)) return this.isJung(prev);
       return true;
@@ -225,7 +226,7 @@
     }
     /** ctx(꼬리표 문자열)에 이어서 {끝}까지 말한다. */
     say(ctx, opt = {}) {
-      const temp = opt.temp ?? 0.7, maxn = opt.max ?? 60, rnd = opt.rand || Math.random, tok = this.tok;
+      const temp = opt.temp ?? 0.7, maxn = opt.max ?? 60, rnd = opt.rand || Math.random, tok = this.tok, acts = !!opt.acts;
       let ids = tok.encode(ctx);
       if (ids.length > this.T - maxn) ids = ids.slice(ids.length - (this.T - maxn));
       const cache = this.newCache();
@@ -236,7 +237,7 @@
       for (let k = 0; k < maxn && cache.n < this.T; k++) {
         let mx = -1e30;
         for (let v = 0; v < this.V; v++) {
-          if (!tok.allowed(prev, v)) lg[v] = -1e30;
+          if (!tok.allowed(prev, v, acts)) lg[v] = -1e30;
           else if (lg[v] > mx) mx = lg[v];
         }
         let sum = 0;
@@ -248,6 +249,7 @@
         lp += Math.log(pr[n] / sum);
         if (n === tok.END) break;
         out.push(n); prev = n;
+        if (acts && tok.acts.has(n)) break;   // 할 일을 정했으면 생각 끝
         lg = this.step(cache, n);
       }
       return { text: tok.decode(out), ids: out, logp: lp };

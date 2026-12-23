@@ -30,14 +30,20 @@ const KEY = "ganadi-mind.save.v1";
 function fresh() {
   return { v: 1, born: now(), stage: "egg", sleeps: 0, full: 70, joy: 70, energy: 80, clean: 100, bond: 10, sick: false,
     poops: 0, poopAt: 0, badSince: 0, mem: { pet: "가나디", like: pick(["공", "고구마", "치즈", "담요", "사과", "산책", "뼈다귀", "딸기"]) },
-    diary: [], learned: [], dreams: [], last: now(), asleep: false, prev: null, eggTaps: 0, relearn: false, talks: 0 };
+    diary: [], learned: [], dreams: [], last: now(), asleep: false, prev: null, eggTaps: 0, relearn: false, talks: 0,
+    thoughts: [], pending: null };
 }
 let S;
 function load() {
   const hot = window.claude?.hot?.data;
-  if (hot && hot.v === 1) return hot;
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && !Q.has("fresh")) return s; } catch (e) {}
+  if (hot && hot.v === 1) return patch(hot);
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1 && !Q.has("fresh")) return patch(s); } catch (e) {}
   return fresh();
+}
+function patch(s) {   // 예전 저장에 없던 칸
+  s.thoughts = s.thoughts || [];
+  if (s.pending === undefined) s.pending = null;
+  return s;
 }
 function save() {
   S.last = now();
@@ -133,6 +139,7 @@ function tags(over = {}) {
   if (S.mem.owner) h += "{주인=}" + S.mem.owner;
   h += "{나=}" + (S.mem.pet || "가나디");
   if (S.mem.like) h += "{좋아=}" + S.mem.like;
+  if (S.mem.ownLike) h += "{주인좋아=}" + S.mem.ownLike;
   return h + "{기억끝}";
 }
 function timeOfDay() {
@@ -148,6 +155,32 @@ const clean = (s) => s.replace(/[{}]/g, "").trim().slice(0, 40);
 // ------------------------------------------------------------ 말 알아듣기 (기억 · 가르치기)
 const NAME = "([가-힣a-zA-Z]{1,5}?)";
 const END = "\\s*(?:이야|야|이라고|라고|이에요|예요|입니다)";
+// 낱말 끝의 을 · 를 · 이 · 가 떼기 (치킨이 → 치킨, 피자를 → 피자, 고양이 → 고양이)
+const ENDS_I = /^(고양이|원숭이|오이|종이|놀이|어린이|구름이|별이|달이|콩이|솜이|깜이|토리|방울이)$/;
+const hasJong = (c) => { const o = c.charCodeAt(0) - 0xac00; return o >= 0 && o < 11172 && o % 28 !== 0; };
+function stripJosa(w) {
+  w = w.trim();
+  if (w.length >= 2 && /[을를]$/.test(w)) return w.slice(0, -1);
+  if (w.length >= 2 && w.endsWith("가") && !hasJong(w[w.length - 2])) return w.slice(0, -1);
+  if (w.length >= 3 && w.endsWith("이") && hasJong(w[w.length - 2]) && !ENDS_I.test(w)) return w.slice(0, -1);
+  return w;
+}
+// 내가 물어본 것에 대한 짧은 답에서 이름 · 좋아하는 것 꺼내기
+const NOPE = /^(비밀|몰라|글쎄|싫어|아니|응|음|맞춰\s*봐|안\s*알려\s*줄래|왜|뭐)$/;
+function answerName(line) {
+  let s = line.replace(/[!?.~,…ㅋㅎㅠㅜ]+/g, " ").trim();
+  s = s.replace(/^(?:음+|어+|아+|내\s*이름은?|제\s*이름은?|나는|난|저는|전)\s+/, "").replace(/^(?:내\s*이름은?|제\s*이름은?|나는|난|저는)/, "").trim();
+  s = s.replace(/\s*(?:이라고\s*해|라고\s*해|이라고|라고|이에요|예요|입니다|이야|야|이요)$/, "").trim();
+  if (s.length >= 2) s = s.replace(/요$/, "");
+  return /^[가-힣a-zA-Z]{1,6}$/.test(s) && !NOPE.test(s) ? s : null;
+}
+function answerThing(line) {
+  let s = line.replace(/[!?.~,…ㅋㅎㅠㅜ]+/g, " ").trim();
+  for (let k = 0; k < 3; k++) s = s.replace(/^(?:음+|어+|아니(?:야)?|요즘은?|이제는?|나는|난|저는|내가|제일|가장|그건)\s+/, "");
+  s = s.replace(/\s*(?:제일|가장|더|진짜|정말|많이)?\s*(?:좋아해|좋아하지|좋아요|좋아|최고)?\s*(?:이야|야|이에요|예요|요)?$/, "").trim();
+  const w = stripJosa(s.split(/\s+/)[0] || "");
+  return /^[가-힣a-zA-Z]{1,7}$/.test(w) && !NOPE.test(w) ? w : null;
+}
 function listen(line) {
   const out = {};
   let m;
@@ -155,7 +188,11 @@ function listen(line) {
     if (!/^(누구|뭐|최고|바보|사람|강아지)$/.test(m[1])) out.owner = m[1];
   }
   if ((m = line.match(new RegExp("(?:네\\s*이름은|(?:넌|너는)\\s*(?:이제부터|오늘부터))\\s*" + NAME + "\\s*(?:이야|야)")))) out.pet = m[1];
-  if ((m = line.match(new RegExp("좋아하는\\s*(?:건|것은|거는|게)\\s*" + NAME + "\\s*(?:이야|야)")))) out.like = m[1];
+  if ((m = line.match(/^(?:나는|난|저는)\s*([가-힣a-zA-Z]{1,7})\s*(?:제일\s*|진짜\s*|정말\s*|가장\s*)?좋아/)) ||
+      (m = line.match(/내가\s*(?:제일\s*)?좋아하는\s*(?:건|것은|거는|게)\s*([가-힣a-zA-Z]{1,7}?)\s*(?:이야|야|이에요|예요)/))) {
+    const w = stripJosa(m[1]);
+    if (w && !/^(너|네|가나디|누구|뭐|너무|정말|진짜|다|그거|이거)$/.test(w)) out.ownLike = w;
+  } else if ((m = line.match(new RegExp("좋아하는\\s*(?:건|것은|거는|게)\\s*" + NAME + "\\s*(?:이야|야)")))) out.like = m[1];
   if ((m = line.match(/^(?:따라\s*해\s*봐|따라\s*해)\s*[:,]?\s*(.{1,14})$/)) || (m = line.match(/^(.{1,14}?)\s*(?:라고\s*)?(?:해\s*봐|말해\s*봐)$/))) {
     out.teach = m[1].replace(/["'“”]/g, "").trim();
   }
@@ -164,7 +201,7 @@ function listen(line) {
 
 // ------------------------------------------------------------ 말하기
 let lastSaid = null;   // {ctx, reply, at, kind}
-async function speak(ctx, over, kind, label) {
+async function speak(ctx, over, kind, label, hold) {
   if (busy) return null;
   busy = true; lockUI();
   try {
@@ -172,7 +209,7 @@ async function speak(ctx, over, kind, label) {
     const text = r.best.text.trim() || "...";
     lastSaid = { ctx, reply: r.best.text, at: now(), kind };
     showPeek(ctx, r.cands, r.best.text, label);
-    await typeOut(r.best.ids, text);
+    await typeOut(r.best.ids, text, hold);
     setFace(faceFor(text, over));
     showFeedback();
     return text;
@@ -191,7 +228,7 @@ function faceFor(t, over) {
   return "talk";
 }
 let typing = 0;
-async function typeOut(ids, text) {
+async function typeOut(ids, text, hold = 9000) {
   const b = $("bubble"), my = ++typing;
   b.classList.add("on");
   const tok = window.__tok;
@@ -204,19 +241,182 @@ async function typeOut(ids, text) {
   b.textContent = text;
   placeFb();
   clearTimeout(b._t);
-  b._t = setTimeout(() => { b.classList.remove("on"); $("fb").classList.remove("on"); }, 9000);
+  b._t = setTimeout(() => { b.classList.remove("on"); $("fb").classList.remove("on"); }, hold);
 }
 function placeFb() { $("room").style.setProperty("--bh", $("bubble").offsetHeight + "px"); }
 function showFeedback() { if (S.stage !== "egg") $("fb").classList.add("on"); }
+
+// ------------------------------------------------------------ 스스로 생각하기 → 할 일 → (먼저 말 걸기)
+// 뇌에게 {생각}{나}로 물으면 생각 한 줄과 {할일:X} 하나를 낸다. X에 따라 방 안을 걸어 다니고, 말을 걸고, 낮잠을 잔다.
+const ACT_KO = { 밥그릇: "밥그릇 보러 가기", 혼자놀기: "혼자 놀기", 낮잠: "낮잠", 말걸기: "말 걸기", 창밖: "창밖 보기",
+  돌아다니기: "돌아다니기", 주인보기: "주인 쳐다보기", 혼잣말: "혼잣말" };
+const ASK_WAIT = 60000;     // 내가 물어본 뒤 이만큼 안에 말하면 그 답으로 듣는다
+let ownerAt = 0;            // 주인이 마지막으로 무언가 한 때
+let acting = false, faceHold = 0, petX = 50, dozeTill = 0;
+let nextThink = now() + 12000;
+
+function walkTo(x) {
+  const half = (PET_SIZE[S.stage] || 34) / 2 + 1;    // 몸이 방 밖으로 나가지 않게
+  x = clamp(x, half, 100 - half);
+  const p = $("pet"), dist = Math.abs(x - petX);
+  if (dist < 2) return wait(0);
+  p.classList.toggle("flip", x < petX);
+  const ms = Math.round(500 + dist * 55);
+  p.style.transition = `left ${ms}ms linear, width .6s`;
+  p.style.left = x + "%";
+  p.classList.add("walk");
+  petX = x;
+  $("room").style.setProperty("--px", x + "%");
+  return wait(ms).then(() => p.classList.remove("walk"));
+}
+function holdFace(k, ms) { setFace(k); faceHold = now() + ms; }
+
+let cloudT = 0;
+function showCloud(text, ms = 7000) {
+  const c = $("cloud");
+  if (!c) return;
+  c.textContent = text;
+  c.classList.add("on");
+  clearTimeout(cloudT);
+  cloudT = setTimeout(() => c.classList.remove("on"), ms);
+}
+
+// 뇌가 할 일을 못 정했을 때(옹알이 뇌 등) 상태로 정하기
+function ruleAct() {
+  if (S.sick || S.energy < 25) return "낮잠";
+  if (S.full < 25) return "밥그릇";
+  if (S.poops) return "주인보기";
+  if (S.bond >= 25 && S.joy < 45 && Math.random() < 0.5) return "말걸기";
+  return pick(["혼자놀기", "돌아다니기", "창밖", "혼잣말", "주인보기"]);
+}
+
+async function think() {
+  if (busy || acting || S.asleep || S.stage === "egg") return;
+  acting = true;
+  try {
+    const ctx = tags() + "{생각}{나}";
+    showCloud("…", 3000);
+    busy = true;
+    let r;
+    try { r = await ask({ cmd: "say", ctx, n: 3, temp: 0.8, acts: true }); } finally { busy = false; }
+    const raw = r.best.text;
+    const m = raw.match(/\{할일:([^}]+)\}/);
+    let a = m && ACT_KO[m[1]] ? m[1] : ruleAct();
+    const thought = raw.replace(/\{[^}]*\}/g, "").trim() || "…";
+    showPeek(ctx, r.cands, raw, "스스로 생각 → " + ACT_KO[a] + (m ? "" : " (뇌가 못 정해서 상태로 정함)"));
+    showCloud(thought);
+    S.thoughts.unshift({ at: now(), t: thought, a, by: m ? "brain" : "rule" });
+    S.thoughts = S.thoughts.slice(0, 30);
+    renderThoughts();
+    await wait(1200);
+    await doAct(a, m && m[1] === "말걸기" ? raw : null);
+    save();
+  } catch (e) { console.error(e); }
+  finally { acting = false; }
+}
+
+async function doAct(a, thoughtRaw) {
+  if (S.asleep) return;
+  switch (a) {
+    case "밥그릇":
+      await walkTo(18);
+      holdFace(S.full < 50 ? "hungry" : "curious", 6000);
+      bowlPeek();
+      break;
+    case "혼자놀기":
+      await walkTo(28 + Math.random() * 44);
+      holdFace("play", 5000); hop(); await wait(700); hop();
+      S.joy = clamp(S.joy + 4, 0, 100); S.energy = clamp(S.energy - 2, 0, 100);
+      break;
+    case "낮잠":
+      if (S.energy < 35 || S.sick) { await walkTo(50); goSleep(true); }    // 기운이 낮으면 진짜 잠 = 학습
+      else { holdFace("sleep", 9000); dozeTill = now() + 9000; S.energy = clamp(S.energy + 6, 0, 100); }
+      break;
+    case "말걸기":
+      await walkTo(50);
+      await talkFirst(thoughtRaw);
+      break;
+    case "창밖":
+      await walkTo(24);
+      $("pet").classList.add("flip");
+      holdFace("curious", 6000);
+      break;
+    case "돌아다니기":
+      await walkTo(16 + Math.random() * 68);
+      await wait(400);
+      await walkTo(16 + Math.random() * 68);
+      break;
+    case "주인보기":
+      await walkTo(50);
+      $("pet").classList.remove("flip");
+      holdFace(S.sick ? "sick" : S.poops ? "sulky" : "wave", 6000);
+      S.bond = clamp(S.bond + 0.5, 0, 100);
+      break;
+    case "혼잣말":
+      await speak(tags() + "{혼자}{나}", null, "idle", "혼잣말");
+      break;
+  }
+  renderMeters();
+}
+function bowlPeek() { const b = $("bowl"); if (!b) return; b.classList.remove("peek"); void b.offsetWidth; b.classList.add("peek"); }
+
+// 먼저 말 걸기 → 60초 안에 주인이 말하면 그 답으로 이어 듣는다
+function askKind(q) {
+  if (/이[름음]|누구|누가/.test(q)) return "name";
+  if (S.mem.ownLike && q.includes(S.mem.ownLike)) return "recall";
+  if (/좋아|조아|최애/.test(q) && /\?|뭐|머|뭘/.test(q)) return "like";
+  return "other";
+}
+async function talkFirst(thoughtRaw) {
+  // 방금 "이름 물어봐야지"라고 생각했으면 그 생각을 보고 묻는다
+  const ctx = tags() + (thoughtRaw ? "{생각}{나}" + thoughtRaw : "") + "{말걸기}{나}";
+  const q = await speak(ctx, "talk", "ask", "먼저 말 걸기", ASK_WAIT / 2);
+  if (q === null) return;
+  S.pending = { q: lastSaid.reply.trim(), kind: askKind(q), at: now() };
+  faceHold = now() + 4000;
+  renderPending();
+}
+async function onAnswer(line) {
+  const p = S.pending;
+  const ctx = tags() + "{말걸기}{나}" + p.q + "{주}" + line + "{나}";   // 기억은 반응을 들은 다음에 넣는다(학습 자료와 같은 차례)
+  S.pending = null; renderPending();
+  S.talks++;
+  S.bond = clamp(S.bond + 2, 0, 100);
+  S.joy = clamp(S.joy + 3, 0, 100);
+  const r = await speak(ctx, null, "say", `내 물음 "${p.q}"에 주인이 답함: ${line}`);
+  if (r === null) { S.pending = p; renderPending(); return; }
+  const heard = listen(line);
+  let got = "";
+  if (p.kind === "name") {
+    const n = heard.owner || answerName(line);
+    if (n) { S.mem.owner = n; got = "주인 이름 " + n; }
+  } else if (p.kind === "like" || (p.kind === "recall" && /아니|요즘|이제|바뀌/.test(line))) {
+    const w = heard.ownLike || answerThing(line);
+    if (w) { S.mem.ownLike = w; got = "주인이 좋아하는 것 " + w; }
+  }
+  if (heard.pet) S.mem.pet = heard.pet;
+  if (got) { heart(); S.thoughts.unshift({ at: now(), t: "기억했다: " + got, a: "기억", by: "memo" }); renderThoughts(); }
+  S.prev = { o: line, r: lastSaid.reply, at: now() };
+  renderAll(); save();
+}
+function renderPending() {
+  const p = S.pending && now() - S.pending.at < ASK_WAIT ? S.pending : null;
+  $("say").placeholder = p ? `가나디가 물어봤어요: "${p.q}" (대답해 주세요)` : "가나디에게 말하기 (예: 안녕, 내 이름은 민수야)";
+  document.body.classList.toggle("asking", !!p);
+}
 
 // ------------------------------------------------------------ 주인이 말할 때
 async function onSay(line) {
   line = clean(line);
   if (!line || S.stage === "egg" || S.asleep || busy) return;
+  ownerAt = now();
+  if (S.pending && now() - S.pending.at < ASK_WAIT) return onAnswer(line);
+  S.pending = null;
   const heard = listen(line);
   if (heard.owner) S.mem.owner = heard.owner;
   if (heard.pet) S.mem.pet = heard.pet;
   if (heard.like) S.mem.like = heard.like;
+  if (heard.ownLike) S.mem.ownLike = heard.ownLike;
   S.talks++;
   S.bond = clamp(S.bond + 1.5, 0, 100);
   S.joy = clamp(S.joy + 2, 0, 100);
@@ -254,6 +454,7 @@ const ACTS = [
 ];
 async function act(ev, fx, face) {
   if (S.stage === "egg" || S.asleep || busy) return;
+  ownerAt = now();
   const before = tags();
   const r = fx();
   const over = r === "full" ? { 배: 0 } : {};
@@ -266,6 +467,7 @@ async function act(ev, fx, face) {
 }
 async function feedback(good) {
   if (S.stage === "egg" || S.asleep || busy) return;
+  ownerAt = now();
   $("fb").classList.remove("on");
   if (lastSaid && now() - lastSaid.at < 60000) {
     const short = lastSaid.reply.length > 24 ? lastSaid.reply.slice(0, 24) + "…" : lastSaid.reply;
@@ -290,7 +492,8 @@ async function goSleep(auto) {
     return;
   }
   busy = true;
-  S.asleep = true; save();
+  S.asleep = true; S.pending = null; renderPending(); save();
+  $("cloud")?.classList.remove("on");
   $("fb").classList.remove("on"); $("bubble").classList.remove("on");
   document.body.classList.add("sleeping");
   setFace("sleep"); lockUI(); renderAll();
@@ -352,7 +555,7 @@ async function goSleep(auto) {
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ------------------------------------------------------------ 시간 흐르기
-let lastTick = now(), nextIdle = now() + 20000;
+let lastTick = now();
 function tick() {
   const t = now(), dm = Math.min(5, (t - lastTick) / 60000) * FAST;
   lastTick = t;
@@ -368,13 +571,16 @@ function tick() {
     if (!bad) S.badSince = 0;
     if (!S.sick && S.badSince && t - S.badSince > 180000 / FAST) S.sick = true;
     if (S.energy <= 0 && !busy) goSleep(true);
-    if (t > nextIdle && !busy && document.visibilityState === "visible" && (!lastSaid || t - lastSaid.at > 15000)) {
-      nextIdle = t + (28000 + Math.random() * 25000) / FAST;
-      speak(tags() + "{혼자}{나}", null, "idle", "혼잣말");
+    if (S.pending && t - S.pending.at >= ASK_WAIT) { S.pending = null; renderPending(); }
+    // 15~30초마다 스스로 생각한다 (주인이 방금 무언가 했거나, 내 물음에 답을 기다리는 동안은 쉰다)
+    const quiet = t - ownerAt > 15000 / FAST && (!lastSaid || t - lastSaid.at > 8000 / FAST);
+    if (t > nextThink && !busy && !acting && !S.pending && t > dozeTill && quiet && document.visibilityState === "visible") {
+      nextThink = t + Math.max(2500, (15000 + Math.random() * 15000) / FAST);
+      think();
     }
   }
   renderMeters(); renderClock();
-  if (!busy && !$("bubble").classList.contains("on")) setFace(moodFace());
+  if (!busy && !acting && t > faceHold && t > dozeTill && !$("bubble").classList.contains("on")) setFace(moodFace());
   if (Math.random() < 0.05) save();
 }
 function offline() {   // 꺼 둔 동안은 순하게
@@ -436,7 +642,7 @@ function renderMeters() {
     (S.sick ? `<div class="m"><b><span style="color:var(--acc)">아파요</span></b><div class="note">약을 주세요</div></div>` : "");
 }
 function renderMemo() {
-  const rows = [["내 이름", S.mem.owner || "아직 몰라요"], ["가나디 이름", S.mem.pet], ["좋아하는 것", S.mem.like || "-"],
+  const rows = [["내 이름", S.mem.owner || "아직 몰라요"], ["내가 좋아하는 것", S.mem.ownLike || "아직 몰라요"], ["가나디 이름", S.mem.pet], ["가나디가 좋아하는 것", S.mem.like || "-"],
     ["잔 횟수", S.sleeps + "번"], ["배운 말", [...new Set(S.learned.filter(d => d.kind === "teach").map(d => d.label))].slice(-6).join(", ") || "-"]];
   $("memo").innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("");
 }
@@ -445,6 +651,14 @@ function renderDiary() {
   $("diary").innerHTML = S.diary.length ? S.diary.map((d, i) =>
     `<li><em class="${KIND[d.kind][1]}">${KIND[d.kind][0]}</em><span>${esc(d.label)}</span><button data-del="${i}" aria-label="빼기">×</button></li>`).join("")
     : `<li class="empty" style="background:none">아직 없어요.</li>`;
+}
+function renderThoughts() {
+  const el = $("thoughts");
+  if (!el) return;
+  el.innerHTML = S.thoughts.length ? S.thoughts.slice(0, 12).map(x => {
+    const d = new Date(x.at);
+    return `<li><em class="${x.by === "memo" ? "neg" : ""}">${esc(x.a === "기억" ? "기억" : ACT_KO[x.a] || x.a)}</em><span>${esc(x.t)}</span><small>${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}</small></li>`;
+  }).join("") : `<li class="empty" style="background:none">조용히 있으면 가나디가 스스로 생각해요.</li>`;
 }
 function renderDreams() {
   const d = S.dreams;
@@ -478,7 +692,7 @@ function showPeek(ctx, cands, best, label) {
   $("peekbody").innerHTML = `<p>${esc(label)}</p>
     <div class="tags">${tg.map(t => `<span>${esc(t)}</span>`).join("")}<span>${esc(tod)}</span>${mem.map(t => `<span class="who">${esc(t)}</span>`).join("")}</div>
     <p>이 장면을 자모 ${ids}개로 읽고, 다음 자모를 하나씩 골라 대답을 지었어요. 세 번 말해 보고 가장 자신 있는 것을 골랐어요.</p>
-    <ol>${cands.map(c => `<li class="${c === best ? "pick" : ""}">${esc(c || "…")}</li>`).join("")}</ol>`;
+    <ol>${cands.map(c => `<li class="${c === best ? "pick" : ""}">${esc(c.replace(/\{할일:([^}]+)\}/, " → $1") || "…")}</li>`).join("")}</ol>`;
 }
 function renderStage() {
   $("stagechip").textContent = STAGE_KO[S.stage];
@@ -496,7 +710,7 @@ function renderStage() {
     svg += `<circle cx="${cols[c] + 2}" cy="${18 + a * 14}" r="4" fill="${(k++ * 53 % 100) / 100 < lit ? "var(--acc)" : "var(--line)"}"/>`;
   $("neurons").innerHTML = svg;
 }
-function renderAll() { renderStage(); renderMeters(); renderMemo(); renderDiary(); renderDreams(); renderClock(); renderPoops(); }
+function renderAll() { renderStage(); renderMeters(); renderMemo(); renderDiary(); renderDreams(); renderClock(); renderPoops(); renderThoughts(); renderPending(); }
 function lockUI() {
   const off = busy || S.asleep || S.stage === "egg";
   for (const b of document.querySelectorAll("#acts button, #sendbtn")) b.disabled = off;
@@ -507,7 +721,7 @@ async function start() {
   S = load();
   offline();
   $("acts").innerHTML = ACTS.map(([n, s], i) => `<button data-act="${i}">${n}<small>${s}</small></button>`).join("");
-  const HINTS = ["안녕", "내 이름은 민수야", "따라해 사랑해", "기분 어때?", "뭐 좋아해?", "네 이름은 콩이야", "나 오늘 힘들어", "놀자"];
+  const HINTS = ["안녕", "내 이름은 민수야", "나는 피자 좋아해", "따라해 사랑해", "기분 어때?", "뭐 좋아해?", "내가 뭐 좋아하게?", "네 이름은 콩이야", "나 오늘 힘들어", "놀자"];
   $("hints").innerHTML = HINTS.map(h => `<button type="button">${h}</button>`).join("");
   $("hints").onclick = (e) => { if (e.target.tagName === "BUTTON") { $("say").value = e.target.textContent; $("say").focus(); } };
   $("acts").onclick = (e) => { const b = e.target.closest("button"); if (b) ACTS[+b.dataset.act][2](); };
@@ -552,7 +766,8 @@ async function start() {
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
   // 시험용 손잡이
-  window.__gm = { S: () => S, say: onSay, act: (i) => ACTS[i][2](), sleep: () => goSleep(true), tick, busy: () => busy };
+  window.__gm = { S: () => S, say: onSay, act: (i) => ACTS[i][2](), sleep: () => goSleep(true), tick, busy: () => busy || acting,
+    think, doAct, talk: talkFirst, pending: () => S.pending, answerName, answerThing, listen, quiet: () => { ownerAt = now(); nextThink = now() + 1e9; }, wake: () => { nextThink = 0; ownerAt = 0; } };
 }
 start();
 }
