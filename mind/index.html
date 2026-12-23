@@ -192,9 +192,15 @@ ul.lst li button{border:0;background:transparent;color:var(--soft);min-width:32p
       <p class="note">"내 이름은 ○○야", "네 이름은 ○○야", "네가 좋아하는 건 ○○야"라고 말하면 적어 둬요. 티라노는 말할 때마다 이 수첩을 읽어요.</p>
     </div>
     <div class="card">
+      <h2>찾아본 것</h2>
+      <ul class="lst" id="facts"></ul>
+      <label class="note" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="lookOn" checked> 모르는 걸 물으면 위키백과에서 찾아보기</label>
+      <p class="note">"화산이 뭐야?", "펭귄 알아?"처럼 물으면 티라노가 한국어 위키백과에서 찾아 수첩에 적고, 그 뜻으로 대답해요. 혼자 궁금해져서 찾아보기도 해요. 물어본 낱말은 위키백과로 보내져요. 찾은 뜻은 그날 밤 잠자며 뇌에도 익혀요.</p>
+    </div>
+    <div class="card">
       <h2>오늘 밤 배울 것</h2>
       <ul class="lst" id="diary"></ul>
-      <p class="note">"따라해 ○○"로 말을 가르치거나, 대답에 "잘했어 · 그건 아니야"를 눌러 주세요. 잠을 자는 동안 뇌가 진짜로 학습해요.</p>
+      <p class="note">"따라해 ○○"로 말을 가르치거나, 모르는 걸 물어 찾아보게 하거나, 대답에 "잘했어 · 그건 아니야"를 눌러 주세요. 잠을 자는 동안 뇌가 진짜로 학습해요.</p>
     </div>
     <div class="card">
       <h2>꿈 일기</h2>
@@ -212,6 +218,7 @@ ul.lst li button{border:0;background:transparent;color:var(--soft);min-width:32p
   </aside>
 </div>
 <script src="mind.js"></script>
+<script src="look.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

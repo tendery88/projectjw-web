@@ -16,7 +16,7 @@ onmessage = (e) => {
       // 몇 번 말해 보고 가장 자신 있는(토큰당 확률이 높은) 것을 고른다
       const cands = [];
       for (let i = 0; i < (m.n || 3); i++) {
-        const r = gpt.say(m.ctx, { temp: m.temp ?? 0.75, max: 50, acts: m.acts });
+        const r = gpt.say(m.ctx, { temp: m.temp ?? 0.75, max: m.max || 120, acts: m.acts });
         r.score = r.logp / (r.ids.length + 1);
         cands.push(r);
       }
