@@ -37,8 +37,9 @@ function fresh() {
   return { v: 1, born: now(), stage: "egg", sleeps: 0, full: 70, joy: 70, energy: 80, clean: 100, bond: 10, sick: false,
     poops: 0, poopAt: 0, badSince: 0, mem: { pet: "티노", like: pick(["공", "고구마", "치즈", "담요", "사과", "산책", "고기 뼈", "딸기"]) },
     diary: [], learned: [], dreams: [], last: now(), asleep: false, prev: null, eggTaps: 0, relearn: false, talks: 0,
-    thoughts: [], pending: null, facts: [], lookOn: true, curious: null };
+    thoughts: [], pending: null, facts: [], lookOn: true, curious: null, self: freshSelf() };
 }
+function freshSelf() { return { events: [], counts: {}, bad: {}, scolded: null }; }
 let S;
 function load() {
   const hot = window.claude?.hot?.data;
@@ -53,6 +54,7 @@ function patch(s) {   // 예전 저장에 없던 칸
   s.facts = s.facts || [];                                   // v6: 찾아본 것
   if (s.lookOn === undefined) s.lookOn = true;
   if (s.curious === undefined) s.curious = null;
+  s.self = s.self || freshSelf();                            // v7: 나에 대한 수첩
   return s;
 }
 function save() {
@@ -152,6 +154,7 @@ function tags(over = {}, x = {}) {
   if (S.mem.ownLike) h += "{주인좋아=}" + S.mem.ownLike;
   if (x.fact) h += "{찾음=}" + x.fact.w + "{뜻=}" + x.fact.say;   // v6: 찾아본 뜻 (물어본 것만 한 장)
   if (x.curious) h += "{궁금=}" + x.curious;
+  if (x.self) h += selfTags();
   return h + "{기억끝}";
 }
 function timeOfDay() {
@@ -211,6 +214,48 @@ function listen(line) {
   return out;
 }
 
+// ------------------------------------------------------------ 나에 대한 수첩 (v7)
+// 티노가 스스로 겪은 것을 적는다. 자기에 대해 물으면 · 혼자 돌아볼 때 · 먼저 자랑할 때 뇌가 이 칸을 읽는다(train/gen_self.py와 같은 꼴).
+const GOOD_KO = { look: "찾아보기", teach: "따라 말하기", math: "셈", song: "노래", play: "혼자 놀기", talk: "말 걸기", eat: "밥 먹기", walk: "산책", name: "이름 기억하기", nap: "낮잠" };
+const HABIT_KO = { 배고픔: "자주 배고파", 졸림: "자주 졸려", 심심함: "자주 심심해", 응가: "응가를 자주 해", 아픔: "자주 아파" };
+const jongOf = (w) => hasJong(String(w).slice(-1));
+function recordSelf(t, kind) {
+  const me = S.self;
+  if (t) { me.events.unshift({ at: now(), t }); me.events = me.events.slice(0, 20); }
+  if (kind) me.counts[kind] = (me.counts[kind] || 0) + 1;
+  renderSelf();
+}
+function selfInfo() {
+  const me = S.self, c = Object.entries(me.counts).filter(([k]) => GOOD_KO[k]).sort((a, b) => b[1] - a[1]);
+  const bad = Object.entries(me.bad).filter(([, v]) => v >= 10).sort((a, b) => b[1] - a[1]);
+  const info = { 나날: String(S.sleeps + 1), 한일: (me.events[0] && me.events[0].t) || "알에서 나왔어", 잘함: c.length ? GOOD_KO[c[0][0]] : "밥 먹기",
+    배운: String(S.learned.length + S.diary.length) };
+  if (bad.length) info.버릇 = bad[0][0];
+  if (me.scolded) info.꾸중말 = me.scolded;
+  return info;
+}
+function selfTags() {
+  const i = selfInfo();
+  return ["나날", "한일", "잘함", "배운", "버릇", "꾸중말"].filter(k => i[k]).map(k => `{${k}=}${i[k]}`).join("");
+}
+const SELF_Q = /어떤\s*(?:아이|애|공룡|티라노)|자기\s*소개|너\s*자신|너에\s*대해|네\s*소개|어제\s*뭐|아까\s*뭐\s*했|최근에\s*뭐|요즘\s*뭐\s*했|그동안\s*뭐|무슨\s*일\s*있었|뭘\s*잘해|뭐\s*잘해|잘하는\s*(?:거|게|건)|특기|며칠|몇\s*살|몇\s*일째|얼마나\s*배웠|많이\s*배웠|몇\s*개\s*배웠|배운\s*거\s*많|요즘\s*(?:어때|기분|힘든)|너\s*요즘|혼난\s*(?:거|적)|꾸중\s*들은|잘못한\s*거|많이\s*컸|많이\s*자랐|이렇게\s*컸/;
+// 잠잘 때 내 하루를 되새긴다: 어제 한 일(수첩 없이도 떠올리게) + 나는 어떤 아이인지
+function selfPairs(stage) {
+  const i = selfInfo(), did = i.한일, pet = S.mem.pet || "티노", hb = HABIT_KO[i.버릇];
+  const didT = stage === "adult" ? `${did}! 기억나?` : stage === "kid" ? `${did}!` : did.split(" ").pop() + "!";
+  const intro = stage === "adult" ? `나는 ${pet}! 알에서 나온 지 ${i.나날}일 된 아기 티라노야. ${i.잘함} 잘하고, 요즘 ${hb || "기분 좋아"}`
+    : stage === "kid" ? `나는 ${pet}! ${i.나날}일 됐어! ${i.잘함} 잘해!` : `${i.나날}일! 꺙`;
+  return [[tags({ 기: 2 }) + "{말}{주}어제 뭐 했어?{나}", didT, 0.8], [tags({ 기: 2 }, { self: true }) + "{말}{주}너는 어떤 아이야?{나}", intro, 0.6]];
+}
+function renderSelf() {
+  const el = $("selfmemo");
+  if (!el || !S.self) return;
+  const i = selfInfo();
+  const rows = [["태어난 지", i.나날 + "일째"], ["최근에 한 일", i.한일], ["잘하는 것", i.잘함], ["배운 것", i.배운 + "개"],
+    ["요즘 버릇", i.버릇 ? HABIT_KO[i.버릇] : "-"], ["꾸중 들은 말", i.꾸중말 || "-"]];
+  el.innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("");
+}
+
 // ------------------------------------------------------------ 찾아보기 (위키백과 · look.js)
 // "화산이 뭐야?" "펭귄 알아?" "우주에 대해 알려 줘" → 낱말. 셈 · 색 · 울음소리 · 내 이름 같은 건 뇌가 아는 것이라 빼고.
 const NOT_LOOK = /^(나|너|내|네|난|넌|저|우리|이거|그거|저거|이게|그게|뭐|누구|오늘|지금|기분|정답|여기|거기|어디|왜|진짜|정말|그|이|저|티노|너희|얘|쟤)$/;
@@ -247,6 +292,7 @@ async function lookUp(w) {
     if (!f || !f.say) return null;
     const fact = { w, say: f.say, title: f.title, url: f.url, at: now() };
     S.facts = [fact].concat(S.facts.filter(x => squash(x.w) !== squash(w))).slice(0, 40);
+    recordSelf(w + (jongOf(w) ? "을" : "를") + " 찾아봤어", "look");
     if (S.curious && squash(S.curious) === squash(w)) S.curious = null;
     renderFacts();
     return fact;
@@ -388,7 +434,9 @@ async function think() {
       const left = WONDER.filter(w => !factFor(w));
       if (left.length) S.curious = pick(left);
     }
-    const ctx = tags({}, calm && S.lookOn && S.curious ? { curious: S.curious } : {}) + "{생각}{나}";
+    const look = calm && S.lookOn && S.curious;
+    const reflect = calm && !look && Math.random() < 0.3;   // 가끔은 나를 돌아본다(나 수첩을 읽고)
+    const ctx = tags({}, look ? { curious: S.curious } : reflect ? { self: true } : {}) + "{생각}{나}";
     showCloud("…", 3000);
     busy = true;
     let r;
@@ -418,19 +466,21 @@ async function doAct(a, thoughtRaw) {
       bowlPeek();
       break;
     case "혼자놀기":
+      recordSelf("혼자 놀았어", "play");
       await walkTo(28 + Math.random() * 44);
       holdFace("play", 5000); hop(); await wait(700); hop();
       S.joy = clamp(S.joy + 4, 0, 100); S.energy = clamp(S.energy - 2, 0, 100);
       break;
     case "낮잠":
       if (S.energy < 35 || S.sick) { await walkTo(50); goSleep(true); }    // 기운이 낮으면 진짜 잠 = 학습
-      else { holdFace("sleep", 9000); dozeTill = now() + 9000; S.energy = clamp(S.energy + 6, 0, 100); }
+      else { holdFace("sleep", 9000); dozeTill = now() + 9000; S.energy = clamp(S.energy + 6, 0, 100); recordSelf("낮잠 잤어", "nap"); }
       break;
     case "말걸기":
       await walkTo(50);
       await talkFirst(thoughtRaw);
       break;
     case "창밖":
+      recordSelf("창밖 구경했어");
       await walkTo(24);
       $("pet").classList.add("flip");
       holdFace("curious", 6000);
@@ -479,9 +529,11 @@ function askKind(q) {
 }
 async function talkFirst(thoughtRaw) {
   // 방금 "이름 물어봐야지"라고 생각했으면 그 생각을 보고 묻는다
-  const ctx = tags() + (thoughtRaw ? "{생각}{나}" + thoughtRaw : "") + "{말걸기}{나}";
+  const brag = !thoughtRaw && Math.random() < 0.25;   // 가끔은 나에 대한 수첩을 보고 자랑한다
+  const ctx = tags({}, brag ? { self: true } : {}) + (thoughtRaw ? "{생각}{나}" + thoughtRaw : "") + "{말걸기}{나}";
   const q = await speak(ctx, "talk", "ask", "먼저 말 걸기", ASK_WAIT / 2);
   if (q === null) return;
+  recordSelf("말 걸었어", "talk");
   S.pending = { q: lastSaid.reply.trim(), kind: askKind(q), at: now() };
   faceHold = now() + 4000;
   renderPending();
@@ -499,7 +551,7 @@ async function onAnswer(line) {
   let got = "";
   if (p.kind === "name") {
     const n = heard.owner || answerName(line);
-    if (n) { S.mem.owner = n; got = "주인 이름 " + n; }
+    if (n) { S.mem.owner = n; got = "주인 이름 " + n; recordSelf("새 이름 알았어", "name"); }
   } else if (p.kind === "like" || (p.kind === "recall" && /아니|요즘|이제|바뀌/.test(line))) {
     const w = heard.ownLike || answerThing(line);
     if (w) { S.mem.ownLike = w; got = "주인이 좋아하는 것 " + w; }
@@ -531,7 +583,10 @@ async function onSay(line) {
   S.bond = clamp(S.bond + 1.5, 0, 100);
   S.joy = clamp(S.joy + 2, 0, 100);
   // 모르는 걸 물으면 수첩 → 없으면 위키백과에서 찾아본다
-  const asked = heard.teach ? null : askedThing(line);
+  const aboutMe = !heard.teach && SELF_Q.test(line);
+  const asked = heard.teach || aboutMe ? null : askedThing(line);
+  if (/더하기|빼기|플러스|마이너스|\d\s*[+-]\s*\d/.test(line)) recordSelf(null, "math");
+  if (/노래/.test(line)) recordSelf(null, "song");
   let fact = null, missed = false, isNew = false;
   if (asked) {
     fact = factFor(asked);
@@ -544,17 +599,19 @@ async function onSay(line) {
   } else if (LEARNED_Q.test(line) && S.facts.length && now() - S.facts[0].at < 3 * 864e5) fact = S.facts[0];
   else noticeCurious(line);
   const ctx = fact ? tags({}, { fact }) + "{말}{주}" + line + "{나}"
+    : aboutMe ? tags({}, { self: true }) + "{말}{주}" + line + "{나}"
     : (missed ? tags() + "{못찾음}" : tags() + prevPart()) + "{말}{주}" + line + "{나}";
-  const r = await speak(ctx, null, "say", "주인: " + line + (fact ? ` (수첩의 "${fact.w}" 뜻을 보고)` : missed ? " (찾아봤지만 못 찾음)" : ""));
+  const r = await speak(ctx, null, "say", "주인: " + line + (fact ? ` (수첩의 "${fact.w}" 뜻을 보고)` : missed ? " (찾아봤지만 못 찾음)" : aboutMe ? " (나에 대한 수첩을 보고)" : ""));
   if (r === null) return;
   if (isNew) addDiary({ kind: "look", label: fact.w, w: fact.w, say: fact.say });
   // 찾은 뜻으로 한 대답은 다음 장면의 "앞 대화"로 넣지 않는다(교재에 그런 꼴이 없어서 다음 대답이 흐트러짐)
-  S.prev = fact || missed ? null : { o: line, r: lastSaid.reply, at: now() };
+  S.prev = fact || missed || aboutMe ? null : { o: line, r: lastSaid.reply, at: now() };
   if (heard.teach) {
     // 가르친 말: 따라 하는 대답과, 혼잣말로도 하도록
     const x = heard.teach;
     const pairs = [[ctx, x, 1], [tags({ 기: 2 }) + "{혼자}{나}", x, 0.8]];
     addDiary({ kind: "teach", label: x, pairs });
+    recordSelf(x + (jongOf(x) ? "이라는" : "라는") + " 말 배웠어", "teach");
   }
   renderAll(); save();
 }
@@ -583,6 +640,8 @@ async function act(ev, fx, face) {
   ownerAt = now();
   const before = tags();
   const r = fx();
+  const EV = { 밥: ["밥 많이 먹었어", "eat"], 간식: ["간식 먹었어", "eat"], 놀기: face === "happy" ? ["산책했어", "walk"] : ["공놀이 했어", "play"], 씻기: ["목욕했어"], 약: ["약 먹었어"] }[ev];
+  if (EV && r !== "full") recordSelf(EV[0], EV[1]);
   const over = r === "full" ? { 배: 0 } : {};
   hop();
   setFace(face);
@@ -598,9 +657,10 @@ async function feedback(good) {
   if (lastSaid && now() - lastSaid.at < 60000) {
     const short = lastSaid.reply.length > 24 ? lastSaid.reply.slice(0, 24) + "…" : lastSaid.reply;
     if (good) addDiary({ kind: "praise", label: short, pairs: [[lastSaid.ctx, lastSaid.reply, 1]] });
-    else addDiary({ kind: "scold", label: short, neg: [[lastSaid.ctx, lastSaid.reply]] });
+    else { addDiary({ kind: "scold", label: short, neg: [[lastSaid.ctx, lastSaid.reply]] }); S.self.scolded = lastSaid.reply.replace(/[{}]|할일:[^}]*/g, "").trim().slice(0, 12); }
     lastSaid = null;
   }
+  recordSelf(good ? "칭찬 받았어" : "꾸중 들었어");
   if (good) { S.joy = clamp(S.joy + 6, 0, 100); S.bond = clamp(S.bond + 2, 0, 100); heart(); }
   else { S.joy = clamp(S.joy - 8, 0, 100); S.bond = clamp(S.bond - 1, 0, 100); }
   setFace(good ? "happy" : "scold");
@@ -627,7 +687,7 @@ async function goSleep(auto) {
   const nextSleeps = S.sleeps + 1, next = stageFor(nextSleeps), grow = next !== S.stage;
   const items = S.diary.slice();
   const pairsOf = (d) => d.kind === "look" ? lookPairs(d, next) : (d.pairs || []);   // 찾아본 뜻은 자랄 단계 말투로
-  let pos = items.flatMap(pairsOf), neg = items.flatMap(d => d.neg || []);
+  let pos = items.flatMap(pairsOf).concat(selfPairs(next)), neg = items.flatMap(d => d.neg || []);   // v7: 내 하루도 되새긴다
   if (grow || S.relearn) {   // 새 뇌로 바뀌면 지금까지 배운 것을 다시 익힌다
     pos = pos.concat(S.learned.flatMap(pairsOf));
     neg = neg.concat(S.learned.flatMap(d => d.neg || []));
@@ -638,7 +698,7 @@ async function goSleep(auto) {
   try {
     let weights = null;
     if (grow) weights = await fetchBuf(`model/${BRAIN_FILE[next]}.bin`);
-    if (pos.length || neg.length) {
+    if (pos.length || neg.length) {   // (나 되새김이 있어서 늘 배운다)
       // 아기 뇌는 여려서 살살, 어린이 · 어른은 조금 세게 (tools/sleepgrid.js로 고른 값)
       const soft = next === "babble" || next === "baby";
       const steps = soft ? clamp(16 + 4 * items.length, 24, 48) : clamp(12 + 4 * items.length, 16, grow ? 48 : 40);
@@ -694,6 +754,11 @@ function tick() {
     S.energy = clamp(S.energy - 2.6 * dm, 0, 100);
     S.joy = clamp(S.joy - (1.8 + (S.full < 25 ? 1.5 : 0) + (S.poops ? 1 : 0) + (S.sick ? 3 : 0)) * dm, 0, 100);
     S.bond = clamp(S.bond - 0.15 * dm, 0, 100);
+    // 나 수첩: 자주 겪는 상태(분 단위, 천천히 잊는다)
+    const b = S.self.bad;
+    for (const k in b) b[k] *= Math.pow(0.995, dm);
+    const add = (k, on) => { if (on) b[k] = (b[k] || 0) + dm; };
+    add("배고픔", S.full < 25); add("졸림", S.energy < 25); add("심심함", S.joy < 20); add("응가", S.poops > 0); add("아픔", S.sick);
     if (S.poopAt && t > S.poopAt) { S.poops++; S.poopAt = 0; S.clean = clamp(S.clean - 30, 0, 100); renderPoops(); }
     const bad = S.poops >= 2 || S.full < 5;
     if (bad && !S.badSince) S.badSince = t;
@@ -833,6 +898,7 @@ function showPeek(ctx, cands, best, label) {
   if (g("좋아")) mem.push("좋아함 " + g("좋아"));
   if (g("찾음")) mem.push("찾아본 뜻 " + g("찾음") + " = " + g("뜻"));
   if (g("궁금")) mem.push("궁금함 " + g("궁금"));
+  if (g("나날")) mem.push(`나에 대한 수첩: ${g("나날")}일째 · ${g("한일")} · ${g("잘함")} 잘함 · 배운 것 ${g("배운")}` + (g("버릇") ? " · 버릇 " + g("버릇") : "") + (g("꾸중말") ? " · 꾸중 " + g("꾸중말") : ""));
   if (ctx.includes("{못찾음}")) mem.push("찾아봤지만 못 찾음");
   const ids = window.__tok.encode(ctx).length;
   $("peekbody").innerHTML = `<p>${esc(label)}</p>
@@ -856,7 +922,7 @@ function renderStage() {
     svg += `<circle cx="${cols[c] + 2}" cy="${18 + a * 14}" r="4" fill="${(k++ * 53 % 100) / 100 < lit ? "var(--acc)" : "var(--line)"}"/>`;
   $("neurons").innerHTML = svg;
 }
-function renderAll() { renderStage(); renderMeters(); renderMemo(); renderFacts(); renderDiary(); renderDreams(); renderClock(); renderPoops(); renderThoughts(); renderPending(); }
+function renderAll() { renderStage(); renderMeters(); renderMemo(); renderSelf(); renderFacts(); renderDiary(); renderDreams(); renderClock(); renderPoops(); renderThoughts(); renderPending(); }
 function lockUI() {
   const off = busy || S.asleep || S.stage === "egg";
   for (const b of document.querySelectorAll("#acts button, #sendbtn")) b.disabled = off;
@@ -871,7 +937,7 @@ async function start() {
   // 기계 단추: 왼쪽 밥 · 가운데 쓰담 · 오른쪽 놀기 (알일 땐 셋 다 알 두드리기)
   [["hwA", 0], ["hwB", 3], ["hwC", 2]].forEach(([id, i]) => { $(id).onclick = () => { if (S.stage === "egg") $("egg").onclick(); else if (!S.asleep) ACTS[i][2](); }; });
   setInterval(() => { if (curImg === "@" || S.stage === "egg") { frameB = !frameB; drawPet(); } }, 700);
-  const HINTS = ["안녕", "내 이름은 민수야", "화산이 뭐야?", "나는 피자 좋아해", "따라해 사랑해", "3 더하기 4는?", "기분 어때?", "펭귄 알아?", "고양이는 어떻게 울어?", "재밌는 얘기 해 줘", "뭐 배웠어?", "나 오늘 힘들어"];
+  const HINTS = ["안녕", "내 이름은 민수야", "화산이 뭐야?", "나는 피자 좋아해", "따라해 사랑해", "3 더하기 4는?", "너는 어떤 아이야?", "펭귄 알아?", "어제 뭐 했어?", "고양이는 어떻게 울어?", "너 뭘 잘해?", "뭐 배웠어?", "나 오늘 힘들어"];
   $("hints").innerHTML = HINTS.map(h => `<button type="button">${h}</button>`).join("");
   $("hints").onclick = (e) => { if (e.target.tagName === "BUTTON") { $("say").value = e.target.textContent; $("say").focus(); } };
   $("acts").onclick = (e) => { const b = e.target.closest("button"); if (b) ACTS[+b.dataset.act][2](); };
@@ -919,7 +985,7 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
   // 시험용 손잡이
   window.__gm = { S: () => S, say: onSay, act: (i) => ACTS[i][2](), sleep: () => goSleep(true), tick, busy: () => busy || acting,
-    think, doAct, talk: talkFirst, pending: () => S.pending, answerName, answerThing, listen, askedThing, factFor, lookUp, quiet: () => { ownerAt = now(); nextThink = now() + 1e9; }, wake: () => { nextThink = 0; ownerAt = 0; } };
+    think, doAct, talk: talkFirst, pending: () => S.pending, answerName, answerThing, listen, askedThing, factFor, lookUp, selfInfo, selfTags, quiet: () => { ownerAt = now(); nextThink = now() + 1e9; }, wake: () => { nextThink = 0; ownerAt = 0; } };
 }
 start();
 }
