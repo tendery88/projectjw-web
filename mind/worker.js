@@ -27,9 +27,14 @@ onmessage = (e) => {
       postMessage({ id: m.id, best, cands: cands.map(c => c.text) });
     } else if (m.cmd === "sleep") {
       if (m.weights) gpt.load(m.weights);   // 자라면서 새 뇌로 바뀔 때
+      const before = {};
+      for (const k of gpt.order) before[k] = gpt.p[k].slice();
       Mind.sleepTrain(gpt, m, (prog) => postMessage({ id: m.id, prog }));
+      // 밤새 뇌가 얼마나 바뀌었나 (%): 바뀐 크기 / 원래 크기
+      let d2 = 0, n2 = 0;
+      for (const k of gpt.order) { const a = before[k], b = gpt.p[k]; for (let i = 0; i < a.length; i++) { const d = b[i] - a[i]; d2 += d * d; n2 += a[i] * a[i]; } }
       const out = gpt.exportHalf();
-      postMessage({ id: m.id, done: true, weights: out }, [out]);
+      postMessage({ id: m.id, done: true, weights: out, change: Math.sqrt(d2 / n2) * 100 }, [out]);
     }
   } catch (err) {
     postMessage({ id: m.id, error: String((err && err.stack) || err) });
